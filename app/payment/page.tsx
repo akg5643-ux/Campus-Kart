@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 type PendingOrder = {
   order_id: string;
   order_number: number;
-  tracking_token: string;
+  tracking_token: ffff;
   total_amount: number;
 };
 
