@@ -252,6 +252,8 @@ export default function Home() {
           </div>
           <p className="text-sm text-gray-400">
             © 2026 CampusKart2026. All rights reserved.
+            <br />
+             Developed by Akash Gupta & Rohit Talmale
           </p>
         </div>
       </footer>

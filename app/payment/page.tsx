@@ -19,6 +19,7 @@ export default function PaymentPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     try {
@@ -37,7 +38,7 @@ export default function PaymentPage() {
         !parsed.order_id ||
         !parsed.order_number ||
         !parsed.tracking_token ||
-        !parsed.total_amount
+        parsed.total_amount === undefined
       ) {
         router.replace("/stalls");
         return;
@@ -48,6 +49,17 @@ export default function PaymentPage() {
       router.replace("/stalls");
     }
   }, [router]);
+
+  async function copyToken() {
+    if (!order) return;
+
+    try {
+      await navigator.clipboard.writeText(order.tracking_token);
+      setCopied(true);
+    } catch {
+      setError("Unable to copy automatically. Please select and copy your token.");
+    }
+  }
 
   async function handlePaymentSubmission(
     e: React.FormEvent<HTMLFormElement>
@@ -85,9 +97,8 @@ export default function PaymentPage() {
         );
       }
 
+      // Keep sessionStorage so the tracking page can prefill credentials.
       setSubmitted(true);
-
-      sessionStorage.removeItem("campuskart-pending-order");
     } catch (err) {
       setError(
         err instanceof Error
@@ -101,131 +112,186 @@ export default function PaymentPage() {
 
   if (!order) {
     return (
-      <main className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-600">Loading payment details...</p>
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+        <p className="font-medium text-gray-700">
+          Loading payment details...
+        </p>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-10">
-      <div className="max-w-xl mx-auto">
+    <main className="min-h-screen bg-[#F4F7FC] px-4 py-7 sm:py-12">
+      <div className="mx-auto max-w-xl">
+
         <button
           onClick={() => router.push("/stalls")}
-          className="text-blue-600 text-sm mb-6"
+          className="mb-6 text-sm font-bold text-blue-800"
         >
           ← Back to marketplace
         </button>
 
         {submitted ? (
-          <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
-            <div className="text-5xl mb-4">⏳</div>
+          <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
 
-            <h1 className="text-2xl font-bold text-gray-900">
-              Payment verification pending
-            </h1>
+            <div className="bg-gradient-to-br from-blue-800 to-blue-600 px-6 py-8 text-center text-white">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-4xl">
+                ✓
+              </div>
 
-            <p className="text-gray-600 mt-3">
-              Your payment details have been submitted successfully.
-              Our team will verify the transaction before confirming
-              your order.
-            </p>
+              <h1 className="mt-4 text-2xl font-extrabold">
+                Payment Submitted!
+              </h1>
 
-            <div className="bg-yellow-50 rounded-xl p-5 mt-6 text-left">
-              <p className="text-sm text-yellow-800">
-                Payment status
-              </p>
-              <p className="font-bold text-yellow-900 mt-1">
-                Verification Pending
+              <p className="mt-2 text-sm leading-6 text-blue-100">
+                Your payment details have been received and are waiting for verification.
               </p>
             </div>
 
-            <div className="border rounded-xl p-5 mt-5 text-left space-y-3">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Order number</span>
-                <strong>#{order.order_number}</strong>
+            <div className="space-y-5 p-5 sm:p-7">
+
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                  Payment Status
+                </p>
+
+                <p className="mt-1 text-lg font-extrabold text-amber-950">
+                  Verification Pending
+                </p>
+
+                <p className="mt-2 text-sm leading-5 text-amber-950">
+                  Your order will be confirmed only after the admin verifies the actual transaction.
+                </p>
               </div>
 
-              <div className="flex justify-between">
-                <span className="text-gray-500">Amount</span>
-                <strong>₹{Number(order.total_amount).toFixed(2)}</strong>
+              <div className="rounded-2xl bg-gray-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-gray-600">
+                  YOUR ORDER NUMBER
+                </p>
+
+                <p className="mt-2 text-4xl font-black text-gray-950">
+                  #{order.order_number}
+                </p>
+
+                <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-4">
+                  <span className="text-sm font-semibold text-gray-700">
+                    Total Amount
+                  </span>
+
+                  <span className="text-xl font-extrabold text-gray-950">
+                    ₹{Number(order.total_amount).toFixed(2)}
+                  </span>
+                </div>
               </div>
+
+              <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-950">
+                  YOUR PRIVATE TRACKING TOKEN
+                </p>
+
+                <p className="mt-3 break-all rounded-xl border border-blue-200 bg-white p-3 font-mono text-sm leading-6 text-gray-950 select-all">
+                  {order.tracking_token}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={copyToken}
+                  className="mt-3 w-full rounded-xl border border-blue-700 bg-white px-4 py-3 font-bold text-blue-800 hover:bg-blue-100"
+                >
+                  {copied ? "✓ Token Copied" : "Copy Tracking Token"}
+                </button>
+
+                <p className="mt-3 text-xs leading-5 text-blue-950">
+                  Keep this token safe. You need it together with your order number to access your tracking page. Never share it with vendors.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => router.push("/track")}
+                className="w-full rounded-xl bg-blue-700 px-4 py-4 text-base font-extrabold text-white shadow-md shadow-blue-100 hover:bg-blue-800"
+              >
+                Track My Order →
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push("/stalls")}
+                className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 font-bold text-gray-800 hover:bg-gray-50"
+              >
+                Back to Marketplace
+              </button>
+
             </div>
-
-            <p className="text-sm text-gray-500 mt-5">
-              Please keep your order number for future reference.
-            </p>
-
-            <button
-              onClick={() => router.push("/stalls")}
-              className="mt-6 w-full bg-blue-600 text-white py-3 rounded-lg font-semibold"
-            >
-              Back to marketplace
-            </button>
-          </div>
+          </section>
         ) : (
-          <div className="bg-white rounded-2xl shadow-sm p-6 md:p-8">
-            <h1 className="text-3xl font-bold text-gray-900">
-              Complete your payment
+          <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+
+            <h1 className="text-2xl font-extrabold text-gray-950">
+              Complete Your Payment
             </h1>
 
-            <p className="text-gray-600 mt-2">
+            <p className="mt-2 text-sm leading-6 text-gray-700">
               Scan the official college QR code and pay the exact amount.
             </p>
 
-            <div className="bg-blue-50 rounded-xl p-5 mt-6">
-              <p className="text-sm text-blue-700">
-                Your order number
+            <div className="mt-6 rounded-2xl bg-blue-50 p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-900">
+                YOUR ORDER NUMBER
               </p>
-              <p className="text-2xl font-bold text-blue-900 mt-1">
+
+              <p className="mt-2 text-3xl font-black text-blue-950">
                 #{order.order_number}
               </p>
 
-              <p className="text-sm text-blue-700 mt-4">
-                Total amount payable
+              <p className="mt-5 text-xs font-bold uppercase tracking-wider text-blue-900">
+                TOTAL AMOUNT PAYABLE
               </p>
-              <p className="text-3xl font-bold text-blue-900 mt-1">
+
+              <p className="mt-2 text-3xl font-black text-blue-950">
                 ₹{Number(order.total_amount).toFixed(2)}
               </p>
             </div>
 
             <div className="mt-7 text-center">
-              <h2 className="font-semibold text-gray-900 text-lg">
+              <h2 className="text-lg font-extrabold text-gray-950">
                 Official College UPI QR
               </h2>
 
-              <div className="mt-4 border-2 border-dashed border-gray-300 rounded-xl p-8">
+              <div className="mt-4 rounded-2xl border-2 border-dashed border-gray-300 p-8">
                 <div className="text-6xl">▦</div>
-                <p className="font-medium text-gray-700 mt-3">
+
+                <p className="mt-3 font-bold text-gray-800">
                   College QR code will appear here
                 </p>
-                <p className="text-sm text-gray-500 mt-2">
+
+                <p className="mt-2 text-sm text-gray-700">
                   The official college QR has not been added yet.
                 </p>
               </div>
 
-              <p className="text-sm text-red-600 font-medium mt-4">
+              <p className="mt-4 text-sm font-bold text-red-700">
                 Do not pay until the official college QR code is added.
               </p>
             </div>
 
             <form
               onSubmit={handlePaymentSubmission}
-              className="mt-8 space-y-4"
+              className="mt-8 space-y-5"
             >
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">
-                  After completing your UPI payment
+                <h2 className="text-lg font-extrabold text-gray-950">
+                  Submit Your Payment Reference
                 </h2>
 
-                <p className="text-sm text-gray-500 mt-1">
-                  Enter the transaction reference shown in your UPI app.
+                <p className="mt-2 text-sm leading-6 text-gray-700">
+                  After paying, enter the transaction reference shown in your UPI app.
                 </p>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  UPI transaction reference *
+                <label className="mb-2 block text-sm font-bold text-gray-900">
+                  UPI Transaction Reference *
                 </label>
 
                 <input
@@ -235,12 +301,12 @@ export default function PaymentPage() {
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                   placeholder="Enter your UPI transaction reference"
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 text-gray-900"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-gray-950 placeholder:text-gray-500 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
 
               {error && (
-                <p className="bg-red-50 text-red-600 text-sm p-3 rounded-lg">
+                <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
                   {error}
                 </p>
               )}
@@ -248,20 +314,25 @@ export default function PaymentPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-3 rounded-lg"
+                className="w-full rounded-xl bg-blue-700 px-4 py-4 font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? "Submitting..."
-                  : "I have paid – Submit for verification"}
+                  : "I Have Paid – Submit for Verification"}
               </button>
 
-              <p className="text-xs text-gray-500 text-center">
-                Clicking this button does not confirm your order.
-                Confirmation happens only after admin verification.
+              <p className="text-center text-xs leading-5 text-gray-700">
+                Submitting payment details does not confirm your order. Confirmation happens only after admin verification.
               </p>
             </form>
-          </div>
+          </section>
         )}
+
+        <footer className="pb-5 pt-7 text-center">
+          <p className="text-sm font-bold text-gray-700">
+            CampusKart2026
+          </p>
+        </footer>
       </div>
     </main>
   );
