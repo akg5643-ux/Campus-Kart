@@ -15,6 +15,9 @@ type Vendor = {
   email: string;
   phone: string;
   department: string;
+  division: string | null;
+  group_number: string | null;
+  group_name: string | null;
   status: "pending" | "approved" | "rejected";
   created_at: string;
 };
@@ -271,6 +274,7 @@ export default function AdminDashboard() {
             </p>
           </div>
 
+          <a href="/admin-products" className="rounded-xl bg-orange-600 px-5 py-3 font-semibold text-white">Manage Products</a>
           <button
             onClick={handleLogout}
             className="rounded-xl border border-gray-300 bg-white px-5 py-3 font-semibold hover:bg-gray-100"
@@ -558,6 +562,9 @@ export default function AdminDashboard() {
                       <strong>Department:</strong> {vendor.department}
                     </p>
 
+                    <p><strong>Division:</strong> {vendor.division || "Not assigned"}</p>
+                    <p><strong>Group number:</strong> {vendor.group_number || "Not assigned"}</p>
+                    <p><strong>Group name:</strong> {vendor.group_name || "Not assigned"}</p>
                     <p>
                       <strong>Location:</strong>{" "}
                       {vendor.location || "Not assigned"}

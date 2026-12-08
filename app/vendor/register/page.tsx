@@ -46,7 +46,7 @@ export default function VendorRegisterPage() {
 
     if (data.session) {
       setMessage(
-        "Your account has been created. You can now log in and link your approved stall."
+        "Your account has been created. You can now log in to register or link your stall."
       );
     } else {
       setMessage(
@@ -66,8 +66,7 @@ export default function VendorRegisterPage() {
         </h1>
 
         <p className="mt-2 text-sm text-gray-600">
-          Create your CampusKart vendor account using the same email address
-          you used when registering your stall.
+          Create your vendor account first, then register your stall from the dashboard. If you already registered a stall, use the same email.
         </p>
 
         <form onSubmit={handleRegister} className="mt-8 space-y-5">

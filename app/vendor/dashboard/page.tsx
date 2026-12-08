@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -104,7 +103,8 @@ export default function VendorDashboardPage() {
 
     const { data, error: fetchError } = await supabase
       .from("stall_orders")
-      .select(`
+      .select(
+        `
         id,
         stall_order_number,
         subtotal,
@@ -126,14 +126,17 @@ export default function VendorDashboardPage() {
           quantity,
           subtotal
         )
-      `)
+      `,
+      )
       .eq("stall_id", stallId)
       .eq("orders.payment_status", "verified")
       .order("created_at", { ascending: false });
 
     if (fetchError) {
       console.error("Vendor orders error:", fetchError);
-      setOrderError("Could not load your orders. Please refresh and try again.");
+      setOrderError(
+        "Could not load your orders. Please refresh and try again.",
+      );
       setOrders([]);
     } else {
       setOrders((data || []) as unknown as VendorOrder[]);
@@ -147,10 +150,7 @@ export default function VendorDashboardPage() {
     await fetchVendorOrders(stall.id);
   }
 
-  async function updateOrderStatus(
-    stallOrderId: string,
-    newStatus: string
-  ) {
+  async function updateOrderStatus(stallOrderId: string, newStatus: string) {
     const actionLabels: Record<string, string> = {
       preparing: "start preparing this order",
       ready_for_pickup: "mark this order ready for pickup",
@@ -163,7 +163,7 @@ export default function VendorDashboardPage() {
     const confirmed = window.confirm(
       newStatus === "collected"
         ? "Before confirming: Have you checked the customer's order number, stall order number and handed over all items?"
-        : `Are you sure you want to ${action}?`
+        : `Are you sure you want to ${action}?`,
     );
 
     if (!confirmed) return;
@@ -178,13 +178,13 @@ export default function VendorDashboardPage() {
         {
           p_stall_order_id: stallOrderId,
           p_new_status: newStatus,
-        }
+        },
       );
 
       if (updateError) {
         console.error("Order status update error:", updateError);
         setOrderError(
-          updateError.message || "Could not update the order status."
+          updateError.message || "Could not update the order status.",
         );
         return;
       }
@@ -317,11 +317,11 @@ export default function VendorDashboardPage() {
   }
 
   const activeOrders = orders.filter(
-    (order) => order.order_status !== "collected"
+    (order) => order.order_status !== "collected",
   );
 
   const readyOrders = orders.filter(
-    (order) => order.order_status === "ready_for_pickup"
+    (order) => order.order_status === "ready_for_pickup",
   );
 
   if (loading) {
@@ -401,14 +401,49 @@ export default function VendorDashboardPage() {
               </div>
             </div>
 
+            {/* Vendor Product Management */}
+
+            <div className="mb-6 rounded-2xl border border-orange-200 bg-white p-5 shadow-sm sm:p-7">
+              <p className="text-xs font-bold uppercase tracking-wide text-orange-600">
+                PRODUCT MANAGEMENT
+              </p>
+
+              <h3 className="mt-2 text-xl font-black">Manage Your Products</h3>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Add new products, update prices, upload images and manage
+                product availability without additional admin approval.
+              </p>
+
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button
+                  onClick={() => router.push("/vendor/products")}
+                  className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white hover:bg-orange-700"
+                >
+                  + Add Product
+                </button>
+
+                <button
+                  onClick={() => router.push("/vendor/products")}
+                  className="rounded-xl border border-gray-300 bg-white px-6 py-3 text-sm font-bold hover:bg-gray-100"
+                >
+                  Manage My Products
+                </button>
+              </div>
+            </div>
+
             <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border bg-white p-4 shadow-sm">
-                <p className="text-xs font-medium text-gray-500">Total Orders</p>
+                <p className="text-xs font-medium text-gray-500">
+                  Total Orders
+                </p>
                 <p className="mt-2 text-3xl font-black">{orders.length}</p>
               </div>
 
               <div className="rounded-2xl border bg-white p-4 shadow-sm">
-                <p className="text-xs font-medium text-gray-500">Active Orders</p>
+                <p className="text-xs font-medium text-gray-500">
+                  Active Orders
+                </p>
                 <p className="mt-2 text-3xl font-black text-orange-600">
                   {activeOrders.length}
                 </p>
@@ -430,9 +465,16 @@ export default function VendorDashboardPage() {
               </h3>
 
               <ol className="mt-3 space-y-2 text-sm leading-6 text-orange-900">
-                <li>1. Ask the customer to show their CampusKart order pass.</li>
-                <li>2. Match the customer order number and your stall order number.</li>
-                <li>3. Confirm the order is payment verified and ready for pickup.</li>
+                <li>
+                  1. Ask the customer to show their CampusKart order pass.
+                </li>
+                <li>
+                  2. Match the customer order number and your stall order
+                  number.
+                </li>
+                <li>
+                  3. Confirm the order is payment verified and ready for pickup.
+                </li>
                 <li>4. Hand over the items, then confirm customer pickup.</li>
               </ol>
 
@@ -475,7 +517,7 @@ export default function VendorDashboardPage() {
                   No verified orders yet
                 </h4>
                 <p className="mt-2 text-sm text-gray-500">
-                  New orders will appear here after the admin verifies their payments.
+                  New orders will appear here after successful automatic payment verification.
                 </p>
               </div>
             ) : (
@@ -512,7 +554,7 @@ export default function VendorDashboardPage() {
                         <div className="mt-3 sm:mt-0 sm:text-right">
                           <span
                             className={`inline-block rounded-full px-3 py-1.5 text-xs font-bold ${getStatusStyle(
-                              order.order_status
+                              order.order_status,
                             )}`}
                           >
                             {getStatusLabel(order.order_status)}
@@ -526,9 +568,7 @@ export default function VendorDashboardPage() {
 
                       <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
                         <div>
-                          <h5 className="mb-3 font-bold">
-                            Customer Details
-                          </h5>
+                          <h5 className="mb-3 font-bold">Customer Details</h5>
 
                           <p className="text-sm text-gray-700">
                             <span className="font-semibold">Name:</span>{" "}
@@ -605,7 +645,8 @@ export default function VendorDashboardPage() {
                               ✓ Ready for customer pickup
                             </p>
                             <p className="mt-1 text-sm text-green-700">
-                              Verify both order numbers with the customer before handing over the items.
+                              Verify both order numbers with the customer before
+                              handing over the items.
                             </p>
                           </div>
                         )}
@@ -637,7 +678,8 @@ export default function VendorDashboardPage() {
                           </div>
                         ) : (
                           <p className="text-sm text-gray-500">
-                            No further vendor action is available for this order.
+                            No further vendor action is available for this
+                            order.
                           </p>
                         )}
                       </div>
@@ -652,10 +694,16 @@ export default function VendorDashboardPage() {
             <h3 className="text-2xl font-black">Connect Your Stall</h3>
 
             <p className="mt-3 text-sm leading-6 text-gray-600">
-              Connect your vendor account to your approved CampusKart stall.
-              You must use the same email address that you provided in your stall application.
+              Connect your vendor account to your approved CampusKart stall. You
+              must use the same email address that you provided in your stall
+              application.
             </p>
-
+            <button
+              onClick={() => router.push("/vendor/register-stall")}
+              className="mt-6 mr-3 inline-block rounded-xl bg-orange-600 px-6 py-3 font-bold text-white hover:bg-orange-700"
+            >
+              + Register a New Stall
+            </button>
             <button
               onClick={linkMyStall}
               disabled={linking}

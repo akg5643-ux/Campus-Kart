@@ -11,6 +11,9 @@ type Stall = {
   category: string;
   description: string;
   location: string | null;
+  division: string | null;
+  group_number: string | null;
+  group_name: string | null;
 };
 
 type Product = {
@@ -39,6 +42,8 @@ export default function StallsPage() {
   const [loading, setLoading] = useState(true);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [selectedStall, setSelectedStall] = useState("");
+  useEffect(() => { setSelectedStall(new URLSearchParams(window.location.search).get("stall") || ""); }, []);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [toast, setToast] = useState("");
@@ -72,7 +77,7 @@ export default function StallsPage() {
 
         const { data: stallData, error: stallError } = await supabase
           .from("vendor_registrations")
-          .select("id, stall_name, category, description, location")
+          .select("id, stall_name, category, description, location, division, group_number, group_name")
           .eq("status", "approved")
           .order("created_at", { ascending: false });
 
@@ -127,7 +132,7 @@ export default function StallsPage() {
         selectedCategory === "All" || stall.category === selectedCategory;
       const hasSearchMatch = !search || stall.products.length > 0 ||
         stall.stall_name.toLowerCase().includes(search.toLowerCase());
-      return categoryMatch && hasSearchMatch;
+      return categoryMatch && hasSearchMatch && (!selectedStall || stall.id === selectedStall);
     });
 
   function showMessage(message: string, productName = "") {
@@ -301,6 +306,7 @@ export default function StallsPage() {
           </div>
         )}
 
+        {selectedStall && <button onClick={() => setSelectedStall("")} className="mt-4 font-bold text-orange-700">← Show all stalls</button>}
         {filteredStalls.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-orange-100 bg-white px-6 py-16 text-center shadow-sm">
             <div className="text-5xl">🏪</div>
@@ -331,6 +337,7 @@ export default function StallsPage() {
                       {stall.category || "Campus stall"}
                     </span>
                     <h3 className="mt-3 text-2xl font-black sm:text-3xl">{stall.stall_name}</h3>
+                    <p className="mt-2 text-sm font-semibold text-gray-700">Division {stall.division || "Not assigned"} · Group {stall.group_number || "Not assigned"}{stall.group_name ? ` · ${stall.group_name}` : ""}</p>
                     {stall.description && (
                       <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">{stall.description}</p>
                     )}

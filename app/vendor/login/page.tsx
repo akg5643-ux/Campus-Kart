@@ -39,12 +39,13 @@ export default function VendorLoginPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-sm">
+        <Link href="/" className="text-sm font-semibold text-orange-600">← Back to CampusKart</Link>
         <h1 className="text-2xl font-bold text-gray-900">
           Vendor Login
         </h1>
 
         <p className="mt-2 text-sm text-gray-600">
-          Log in to manage your CampusKart stall and orders.
+          Log in to register your stall, link an approved stall and manage orders.
         </p>
 
         <form onSubmit={handleLogin} className="mt-8 space-y-5">

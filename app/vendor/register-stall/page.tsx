@@ -1,11 +1,26 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    async function check() {
+      try {
+        const { data, error } = await createClient().auth.getUser();
+        if (error || !data.user?.email) { router.replace("/vendor/login"); return; }
+        setEmail(data.user.email);
+      } catch { setErrorMessage("Unable to verify your session. Please log in again."); }
+      finally { setChecking(false); }
+    }
+    void check();
+  }, [router]);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -31,7 +46,10 @@ export default function RegisterPage() {
       description: String(formData.get("description") || "").trim(),
       location: String(formData.get("location") || "").trim() || null,
       owner_name: String(formData.get("ownerName") || "").trim(),
-      email: String(formData.get("email") || "").trim(),
+      email: email.trim().toLowerCase(),
+      division: String(formData.get("division") || "").trim(),
+      group_number: String(formData.get("groupNumber") || "").trim(),
+      group_name: String(formData.get("groupName") || "").trim(),
       phone: String(formData.get("phone") || "").trim(),
       department: String(formData.get("department") || "").trim(),
     };
@@ -39,6 +57,9 @@ export default function RegisterPage() {
     try {
       const supabase = createClient();
 
+      const { data, error: authError } = await supabase.auth.getUser();
+      if (authError || !data.user?.email || data.user.email.toLowerCase() !== registration.email) throw new Error("Please log in again.");
+      if (!registration.division || !registration.group_number || !registration.group_name) throw new Error("Enter all group details.");
       const { error } = await supabase
         .from("vendor_registrations")
         .insert(registration);
@@ -62,16 +83,18 @@ export default function RegisterPage() {
     }
   }
 
+  if (checking || !email) return <main className="p-8 text-gray-900">{errorMessage || "Checking vendor session…"} <a href="/vendor/login" className="underline">Vendor login</a></main>;
+
   return (
     <main className="min-h-screen bg-[#faf9f6] px-5 py-12 text-gray-900">
       <div className="mx-auto max-w-3xl">
 
         {/* Back Button */}
         <a
-          href="/"
+          href="/vendor/dashboard"
           className="font-bold text-orange-600 hover:text-orange-800"
         >
-          ← Back to CampusKart2026
+          ← Back to Vendor Dashboard
         </a>
 
         {/* Registration Card */}
@@ -107,12 +130,7 @@ export default function RegisterPage() {
                 event administrator.
               </p>
 
-              <button
-                onClick={() => setSubmitted(false)}
-                className="mt-6 rounded-xl bg-green-700 px-5 py-3 font-semibold text-white hover:bg-green-800"
-              >
-                Register Another Stall
-              </button>
+              <a href="/vendor/dashboard" className="mt-6 inline-block rounded-xl bg-green-700 px-5 py-3 font-semibold text-white">Return to Dashboard</a>
 
             </div>
           ) : (
@@ -194,17 +212,23 @@ export default function RegisterPage() {
                 </h2>
 
                 <label className="block text-sm font-semibold text-gray-800">
-                  Student / Group Name *
+                  Student / Group Leader Name *
                 </label>
 
                 <input
                   required
                   name="ownerName"
                   type="text"
-                  placeholder="Enter your name or group name"
+                  placeholder="Enter group leader name"
                   className={inputClass}
                 />
 
+                <label className={labelClass} htmlFor="division">Division *</label>
+                <input id="division" required name="division" maxLength={30} placeholder="Example: B" className={inputClass} />
+                <label className={labelClass} htmlFor="groupNumber">Group Number *</label>
+                <input id="groupNumber" required name="groupNumber" maxLength={20} placeholder="Example: 07" className={inputClass} />
+                <label className={labelClass} htmlFor="groupName">Group Name *</label>
+                <input id="groupName" required name="groupName" maxLength={100} placeholder="Enter group name" className={inputClass} />
                 <label className={labelClass}>
                   Email Address *
                 </label>
@@ -213,7 +237,8 @@ export default function RegisterPage() {
                   required
                   name="email"
                   type="email"
-                  placeholder="example@email.com"
+                  value={email}
+                  readOnly
                   className={inputClass}
                 />
 
