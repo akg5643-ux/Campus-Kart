@@ -7,19 +7,57 @@ import { useRouter } from "next/navigation";
 type PendingOrder = {
   order_id: string;
   order_number: number;
-  tracking_token: string;
+  tracking_token?: string;
   total_amount: number;
+  razorpay_order_id: string;
+  razorpay_key_id: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
 };
+
+type RazorpaySuccessResponse = {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: {
+    name: string;
+    email: string;
+    contact: string;
+  };
+  theme: {
+    color: string;
+  };
+  handler: (response: RazorpaySuccessResponse) => void;
+  modal: {
+    ondismiss: () => void;
+  };
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => {
+      open: () => void;
+    };
+  }
+}
 
 export default function PaymentPage() {
   const router = useRouter();
 
   const [order, setOrder] = useState<PendingOrder | null>(null);
-  const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [scriptReady, setScriptReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -37,75 +75,132 @@ export default function PaymentPage() {
       if (
         !parsed.order_id ||
         !parsed.order_number ||
-        !parsed.tracking_token ||
-        parsed.total_amount === undefined
+        parsed.total_amount === undefined ||
+        !parsed.razorpay_order_id ||
+        !parsed.razorpay_key_id
       ) {
         router.replace("/stalls");
         return;
       }
 
-      setOrder(parsed);
+      setOrder(parsed as PendingOrder);
     } catch {
       router.replace("/stalls");
     }
   }, [router]);
 
-  async function copyToken() {
-    if (!order) return;
+  useEffect(() => {
+    const existingScript = document.querySelector(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
 
-    try {
-      await navigator.clipboard.writeText(order.tracking_token);
-      setCopied(true);
-    } catch {
-      setError("Unable to copy automatically. Please select and copy your token.");
+    if (existingScript) {
+      setScriptReady(true);
+      return;
     }
-  }
 
-  async function handlePaymentSubmission(
-    e: React.FormEvent<HTMLFormElement>
-  ) {
-    e.preventDefault();
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+
+    script.onload = () => setScriptReady(true);
+    script.onerror = () => {
+      setError("Unable to load the payment gateway. Please refresh and try again.");
+    };
+
+    document.body.appendChild(script);
+  }, []);
+
+  async function handlePayment() {
+    if (!order || loading) return;
+
     setError("");
 
-    if (!order) return;
-
-    if (reference.trim().length < 6) {
-      setError("Please enter a valid UPI transaction reference.");
+    if (!scriptReady || !window.Razorpay) {
+      setError("Payment gateway is still loading. Please try again in a moment.");
       return;
     }
 
     setLoading(true);
 
-    try {
-      const response = await fetch("/api/payment/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+    const options: RazorpayOptions = {
+      key: order.razorpay_key_id,
+      amount: Math.round(Number(order.total_amount) * 100),
+      currency: "INR",
+      name: "CampusKart2026",
+      description: `Order #${order.order_number}`,
+      order_id: order.razorpay_order_id,
+      prefill: {
+        name: order.customer_name,
+        email: order.customer_email,
+        contact: order.customer_phone,
+      },
+      theme: {
+        color: "#1d4ed8",
+      },
+      handler: async (response) => {
+        try {
+          console.info("Razorpay Checkout returned a payment response.");
+
+          const verifyResponse = await fetch("/api/payment/verify", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              order_id: order.order_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            }),
+          });
+
+          const result = await verifyResponse.json();
+
+          if (!verifyResponse.ok || !result.success) {
+            throw new Error(
+              result.error ||
+                "Payment verification is still pending. Please contact the event team if money was deducted."
+            );
+          }
+
+          sessionStorage.setItem(
+            "campuskart-paid-coupon",
+            JSON.stringify({
+              order_number: result.order_number,
+              coupon_code: result.coupon_code,
+              total_amount: order.total_amount,
+            })
+          );
+
+          sessionStorage.removeItem("campuskart-pending-order");
+
+          console.info("Payment verified successfully. Opening coupon page.");
+
+          router.push("/coupon");
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Payment verification failed. Please contact the event team if money was deducted."
+          );
+          setLoading(false);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          setLoading(false);
+          console.info("Customer closed Razorpay Checkout.");
         },
-        body: JSON.stringify({
-          order_id: order.order_id,
-          tracking_token: order.tracking_token,
-          payment_reference: reference.trim(),
-        }),
-      });
+      },
+    };
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.error || "Unable to submit payment details."
-        );
-      }
-
-      // Keep sessionStorage so the tracking page can prefill credentials.
-      setSubmitted(true);
+    try {
+      const checkout = new window.Razorpay(options);
+      checkout.open();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again."
-      );
-    } finally {
+      console.error("Unable to open Razorpay Checkout:", err);
+      setError("Unable to open the payment window. Please try again.");
       setLoading(false);
     }
   }
@@ -121,214 +216,91 @@ export default function PaymentPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F4F7FC] px-4 py-7 sm:py-12">
+    <main className="min-h-screen bg-[#F4F7FC] px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-xl">
-
         <button
+          type="button"
           onClick={() => router.push("/stalls")}
           className="mb-6 text-sm font-bold text-blue-800"
         >
           ← Back to marketplace
         </button>
 
-        {submitted ? (
-          <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-
-            <div className="bg-gradient-to-br from-blue-800 to-blue-600 px-6 py-8 text-center text-white">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-4xl">
-                ✓
-              </div>
-
-              <h1 className="mt-4 text-2xl font-extrabold">
-                Payment Submitted!
-              </h1>
-
-              <p className="mt-2 text-sm leading-6 text-blue-100">
-                Your payment details have been received and are waiting for verification.
-              </p>
+        <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+          <div className="bg-gradient-to-br from-blue-900 to-blue-600 px-6 py-8 text-center text-white">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-3xl">
+              ₹
             </div>
 
-            <div className="space-y-5 p-5 sm:p-7">
-
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                  Payment Status
-                </p>
-
-                <p className="mt-1 text-lg font-extrabold text-amber-950">
-                  Verification Pending
-                </p>
-
-                <p className="mt-2 text-sm leading-5 text-amber-950">
-                  Your order will be confirmed only after the admin verifies the actual transaction.
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-gray-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-gray-600">
-                  YOUR ORDER NUMBER
-                </p>
-
-                <p className="mt-2 text-4xl font-black text-gray-950">
-                  #{order.order_number}
-                </p>
-
-                <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-4">
-                  <span className="text-sm font-semibold text-gray-700">
-                    Total Amount
-                  </span>
-
-                  <span className="text-xl font-extrabold text-gray-950">
-                    ₹{Number(order.total_amount).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-blue-950">
-                  YOUR PRIVATE TRACKING TOKEN
-                </p>
-
-                <p className="mt-3 break-all rounded-xl border border-blue-200 bg-white p-3 font-mono text-sm leading-6 text-gray-950 select-all">
-                  {order.tracking_token}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={copyToken}
-                  className="mt-3 w-full rounded-xl border border-blue-700 bg-white px-4 py-3 font-bold text-blue-800 hover:bg-blue-100"
-                >
-                  {copied ? "✓ Token Copied" : "Copy Tracking Token"}
-                </button>
-
-                <p className="mt-3 text-xs leading-5 text-blue-950">
-                  Keep this token safe. You need it together with your order number to access your tracking page. Never share it with vendors.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => router.push("/track")}
-                className="w-full rounded-xl bg-blue-700 px-4 py-4 text-base font-extrabold text-white shadow-md shadow-blue-100 hover:bg-blue-800"
-              >
-                Track My Order →
-              </button>
-
-              <button
-                type="button"
-                onClick={() => router.push("/stalls")}
-                className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 font-bold text-gray-800 hover:bg-gray-50"
-              >
-                Back to Marketplace
-              </button>
-
-            </div>
-          </section>
-        ) : (
-          <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
-
-            <h1 className="text-2xl font-extrabold text-gray-950">
+            <h1 className="mt-4 text-2xl font-extrabold">
               Complete Your Payment
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-gray-700">
-              Scan the official college QR code and pay the exact amount.
+            <p className="mt-2 text-sm leading-6 text-blue-100">
+              Secure payment powered by Razorpay
             </p>
+          </div>
 
-            <div className="mt-6 rounded-2xl bg-blue-50 p-5">
+          <div className="space-y-6 p-5 sm:p-7">
+            <div className="rounded-2xl bg-blue-50 p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                YOUR ORDER NUMBER
+                Your order number
               </p>
 
               <p className="mt-2 text-3xl font-black text-blue-950">
                 #{order.order_number}
               </p>
 
-              <p className="mt-5 text-xs font-bold uppercase tracking-wider text-blue-900">
-                TOTAL AMOUNT PAYABLE
-              </p>
+              <div className="mt-5 flex items-center justify-between border-t border-blue-200 pt-4">
+                <span className="font-semibold text-gray-800">
+                  Total payable
+                </span>
 
-              <p className="mt-2 text-3xl font-black text-blue-950">
-                ₹{Number(order.total_amount).toFixed(2)}
-              </p>
+                <span className="text-2xl font-extrabold text-gray-950">
+                  ₹{Number(order.total_amount).toFixed(2)}
+                </span>
+              </div>
             </div>
 
-            <div className="mt-7 text-center">
-              <h2 className="text-lg font-extrabold text-gray-950">
-                Official College UPI QR
+            <div className="rounded-2xl border border-gray-200 p-4">
+              <h2 className="font-bold text-gray-950">
+                Payment methods
               </h2>
 
-              <div className="mt-4 rounded-2xl border-2 border-dashed border-gray-300 p-8">
-                <div className="text-6xl">▦</div>
-
-                <p className="mt-3 font-bold text-gray-800">
-                  College QR code will appear here
-                </p>
-
-                <p className="mt-2 text-sm text-gray-700">
-                  The official college QR has not been added yet.
-                </p>
-              </div>
-
-              <p className="mt-4 text-sm font-bold text-red-700">
-                Do not pay until the official college QR code is added.
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                Choose an available payment method in the secure Razorpay
+                window. Options may include UPI, cards, net banking and
+                wallets, depending on your account settings.
               </p>
             </div>
 
-            <form
-              onSubmit={handlePaymentSubmission}
-              className="mt-8 space-y-5"
+            {error && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handlePayment}
+              disabled={loading || !scriptReady}
+              className="w-full rounded-xl bg-blue-700 px-4 py-4 text-base font-extrabold text-white shadow-md shadow-blue-100 transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div>
-                <h2 className="text-lg font-extrabold text-gray-950">
-                  Submit Your Payment Reference
-                </h2>
+              {loading
+                ? "Please wait..."
+                : !scriptReady
+                  ? "Loading secure payment..."
+                  : `Pay ₹${Number(order.total_amount).toFixed(2)}`}
+            </button>
 
-                <p className="mt-2 text-sm leading-6 text-gray-700">
-                  After paying, enter the transaction reference shown in your UPI app.
-                </p>
-              </div>
+            <p className="text-center text-xs leading-5 text-gray-500">
+              Your coupon will be generated only after the payment is
+              successfully verified and captured.
+            </p>
+          </div>
+        </section>
 
-              <div>
-                <label className="mb-2 block text-sm font-bold text-gray-900">
-                  UPI Transaction Reference *
-                </label>
-
-                <input
-                  required
-                  minLength={6}
-                  maxLength={100}
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  placeholder="Enter your UPI transaction reference"
-                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3.5 text-gray-950 placeholder:text-gray-500 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100"
-                />
-              </div>
-
-              {error && (
-                <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-blue-700 px-4 py-4 font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading
-                  ? "Submitting..."
-                  : "I Have Paid – Submit for Verification"}
-              </button>
-
-              <p className="text-center text-xs leading-5 text-gray-700">
-                Submitting payment details does not confirm your order. Confirmation happens only after admin verification.
-              </p>
-            </form>
-          </section>
-        )}
-
-        <footer className="pb-5 pt-7 text-center">
+        <footer className="pt-7 text-center">
           <p className="text-sm font-bold text-gray-700">
             CampusKart2026
           </p>

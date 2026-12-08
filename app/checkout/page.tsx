@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 type CartItem = {
@@ -25,19 +25,12 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [cartLoaded, setCartLoaded] = useState(false);
 
-  // Supports both flat cart items and nested product cart items.
   function normalizeCartItem(item: any): CartItem | null {
     const product = item?.product ?? item;
 
-    const id =
-      product?.id ??
-      item?.product_id ??
-      item?.id;
-
+    const id = product?.id ?? item?.product_id ?? item?.id;
     const name = product?.name ?? item?.name;
-
     const price = Number(product?.price ?? item?.price);
-
     const quantity = Number(item?.quantity ?? 1);
 
     const stallId =
@@ -86,7 +79,6 @@ export default function CheckoutPage() {
     };
   }
 
-  // Load cart from localStorage.
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem("campuskart-cart");
@@ -123,6 +115,13 @@ export default function CheckoutPage() {
     }
   }, []);
 
+  const stallIds = [...new Set(cart.map((item) => item.stallId))];
+
+  const hasMultipleStalls = stallIds.length > 1;
+
+  const currentStallName =
+    cart.length > 0 ? cart[0].stallName : "";
+
   const totalAmount = cart.reduce(
     (total, item) => total + item.price * item.quantity,
     0
@@ -133,9 +132,15 @@ export default function CheckoutPage() {
     0
   );
 
-  // Place the combined order.
+  function clearCartAndBrowse() {
+    localStorage.removeItem("campuskart-cart");
+    setCart([]);
+    setError("");
+    router.push("/stalls");
+  }
+
   async function handlePlaceOrder(
-    e: React.FormEvent<HTMLFormElement>
+    e: FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
 
@@ -148,8 +153,27 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (hasMultipleStalls) {
+      setError(
+        "You can purchase products from only one stall per order. Please clear your cart and select products from one stall."
+      );
+      return;
+    }
+
     if (!customerName.trim()) {
       setError("Please enter your full name.");
+      return;
+    }
+
+    if (!customerEmail.trim()) {
+      setError("Email is required to receive your coupon.");
+      return;
+    }
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())
+    ) {
+      setError("Please enter a valid email address.");
       return;
     }
 
@@ -174,7 +198,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           customer_name: customerName.trim(),
           customer_phone: customerPhone.trim(),
-          customer_email: customerEmail.trim() || null,
+          customer_email: customerEmail.trim(),
           items: cart.map((item) => ({
             product_id: item.id,
             quantity: item.quantity,
@@ -203,13 +227,11 @@ export default function CheckoutPage() {
         );
       }
 
-      // Save order details for the payment page.
       sessionStorage.setItem(
         "campuskart-pending-order",
         JSON.stringify(order)
       );
 
-      // Clear the cart only after successful order creation.
       localStorage.removeItem("campuskart-cart");
 
       router.push("/payment");
@@ -233,37 +255,45 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-10">
-      <div className="max-w-3xl mx-auto">
+    <main className="min-h-screen bg-gray-50 px-4 py-8 sm:py-12">
+      <div className="max-w-5xl mx-auto">
 
         <button
           type="button"
           onClick={() => router.push("/stalls")}
-          className="text-sm text-blue-600 hover:underline mb-6"
+          className="text-sm font-medium text-blue-700 hover:underline mb-6"
         >
           ← Back to marketplace
         </button>
 
-        <h1 className="text-3xl font-bold text-gray-900">
-          Checkout
-        </h1>
+        <div className="mb-8">
+          <p className="text-sm font-semibold tracking-widest text-blue-700 uppercase">
+            CampusKart Marketplace
+          </p>
 
-        <p className="text-gray-600 mt-2 mb-8">
-          Enter your details to place your CampusKart order.
-        </p>
+          <h1 className="text-3xl sm:text-4xl font-bold text-gray-950 mt-2">
+            Checkout
+          </h1>
+
+          <p className="text-gray-600 mt-2">
+            Complete your details to place your order.
+          </p>
+        </div>
 
         {cart.length === 0 ? (
-          <div className="bg-white rounded-xl p-8 shadow-sm">
-            <h2 className="text-xl font-semibold text-gray-900">
+          <div className="bg-white rounded-2xl p-7 sm:p-10 shadow-sm border border-gray-200">
+            <div className="text-4xl mb-4">🛒</div>
+
+            <h2 className="text-xl font-bold text-gray-900">
               Your cart is empty
             </h2>
 
             <p className="text-gray-600 mt-2">
-              Add some products before proceeding to checkout.
+              Explore the marketplace and add some products.
             </p>
 
             {error && (
-              <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg mt-4">
+              <p className="text-sm text-red-700 bg-red-50 p-3 rounded-lg mt-4">
                 {error}
               </p>
             )}
@@ -271,142 +301,207 @@ export default function CheckoutPage() {
             <button
               type="button"
               onClick={() => router.push("/stalls")}
-              className="mt-5 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg"
+              className="mt-6 bg-blue-700 hover:bg-blue-800 text-white px-6 py-3 rounded-xl font-semibold"
             >
-              Browse stalls
+              Explore marketplace
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2">
+          <>
+            {hasMultipleStalls && (
+              <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5">
+                <h2 className="font-bold text-amber-950">
+                  Your cart contains products from multiple stalls
+                </h2>
 
-            {/* ORDER SUMMARY */}
-            <section className="bg-white rounded-xl p-6 shadow-sm">
-              <h2 className="text-xl font-semibold text-gray-900 mb-5">
-                Your order
-              </h2>
-
-              <div className="space-y-4">
-                {cart.map((item, index) => (
-                  <div
-                    key={`${item.id}-${index}`}
-                    className="flex justify-between gap-4 border-b pb-3"
-                  >
-                    <div>
-                      <p className="font-medium text-gray-900">
-                        {item.name}
-                      </p>
-
-                      <p className="text-sm text-gray-500">
-                        {item.stallName} · Qty: {item.quantity}
-                      </p>
-
-                      <p className="text-sm text-gray-500">
-                        ₹{item.price.toFixed(2)} each
-                      </p>
-                    </div>
-
-                    <p className="font-semibold text-gray-900 whitespace-nowrap">
-                      ₹{(item.price * item.quantity).toFixed(2)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t mt-5 pt-4 flex justify-between gap-3">
-                <span className="font-semibold text-gray-900">
-                  Total ({totalItems} items)
-                </span>
-
-                <span className="text-xl font-bold text-gray-900">
-                  ₹{totalAmount.toFixed(2)}
-                </span>
-              </div>
-
-              <p className="text-xs text-gray-500 mt-3">
-                One combined payment for all selected stalls.
-              </p>
-            </section>
-
-            {/* CUSTOMER DETAILS */}
-            <section className="bg-white rounded-xl p-6 shadow-sm">
-              <h2 className="text-xl font-semibold text-gray-900 mb-5">
-                Customer details
-              </h2>
-
-              <form
-                onSubmit={handlePlaceOrder}
-                className="space-y-4"
-              >
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Full name *
-                  </label>
-
-                  <input
-                    required
-                    type="text"
-                    maxLength={100}
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Enter your full name"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Mobile number *
-                  </label>
-
-                  <input
-                    required
-                    type="tel"
-                    maxLength={20}
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="Enter your mobile number"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Email (optional)
-                  </label>
-
-                  <input
-                    type="email"
-                    maxLength={254}
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="Enter your email"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                {error && (
-                  <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
-                    {error}
-                  </p>
-                )}
+                <p className="text-sm text-amber-900 mt-2">
+                  CampusKart currently allows one stall per order.
+                  You can purchase from one stall, complete that
+                  order, and then shop at another stall separately.
+                </p>
 
                 <button
-                  type="submit"
-                  disabled={loading || cart.length === 0}
-                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-3 rounded-lg transition"
+                  type="button"
+                  onClick={clearCartAndBrowse}
+                  className="mt-4 bg-amber-900 hover:bg-amber-950 text-white px-5 py-3 rounded-xl font-semibold"
                 >
-                  {loading
-                    ? "Creating your order..."
-                    : "Continue to payment"}
+                  Clear cart and choose a stall
                 </button>
+              </div>
+            )}
 
-                <p className="text-xs text-gray-500 text-center">
-                  Your order will remain pending until the college
-                  verifies your payment.
+            <div className="grid gap-6 lg:grid-cols-2">
+
+              {/* ORDER SUMMARY */}
+              <section className="bg-white rounded-2xl p-5 sm:p-7 shadow-sm border border-gray-200 h-fit">
+                <h2 className="text-xl font-bold text-gray-950">
+                  Your order
+                </h2>
+
+                <div className="mt-2 mb-5 rounded-xl bg-blue-50 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                    Selected stall
+                  </p>
+
+                  <p className="font-bold text-blue-950 mt-1">
+                    {hasMultipleStalls
+                      ? "Multiple stalls selected"
+                      : currentStallName}
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {cart.map((item, index) => (
+                    <div
+                      key={`${item.id}-${index}`}
+                      className="flex justify-between gap-4 border-b border-gray-100 pb-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900">
+                          {item.name}
+                        </p>
+
+                        <p className="text-sm text-gray-500 mt-1">
+                          {item.stallName} · Qty: {item.quantity}
+                        </p>
+
+                        <p className="text-sm text-gray-500">
+                          ₹{item.price.toFixed(2)} each
+                        </p>
+                      </div>
+
+                      <p className="font-bold text-gray-900 whitespace-nowrap">
+                        ₹{(item.price * item.quantity).toFixed(2)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-gray-200 mt-5 pt-5 flex justify-between gap-3">
+                  <span className="font-semibold text-gray-800">
+                    Total ({totalItems} items)
+                  </span>
+
+                  <span className="text-2xl font-bold text-gray-950">
+                    ₹{totalAmount.toFixed(2)}
+                  </span>
+                </div>
+
+                <p className="text-xs text-gray-500 mt-4">
+                  One order and one coupon for this stall. Your
+                  coupon will become valid only after payment
+                  verification by the event administrator.
                 </p>
-              </form>
-            </section>
-          </div>
+              </section>
+
+              {/* CUSTOMER DETAILS */}
+              <section className="bg-white rounded-2xl p-5 sm:p-7 shadow-sm border border-gray-200">
+                <h2 className="text-xl font-bold text-gray-950 mb-2">
+                  Customer details
+                </h2>
+
+                <p className="text-sm text-gray-600 mb-6">
+                  Your email will be used to deliver your verified
+                  purchase coupon.
+                </p>
+
+                <form
+                  onSubmit={handlePlaceOrder}
+                  className="space-y-5"
+                >
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">
+                      Full name *
+                    </label>
+
+                    <input
+                      required
+                      type="text"
+                      maxLength={100}
+                      autoComplete="name"
+                      value={customerName}
+                      onChange={(e) =>
+                        setCustomerName(e.target.value)
+                      }
+                      placeholder="Enter your full name"
+                      className="w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">
+                      Email address *
+                    </label>
+
+                    <input
+                      required
+                      type="email"
+                      maxLength={254}
+                      autoComplete="email"
+                      value={customerEmail}
+                      onChange={(e) =>
+                        setCustomerEmail(e.target.value)
+                      }
+                      placeholder="you@example.com"
+                      className="w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+
+                    <p className="text-xs text-gray-500 mt-2">
+                      Your coupon will be emailed after successful
+                      payment verification.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-800 mb-2">
+                      Mobile number *
+                    </label>
+
+                    <input
+                      required
+                      type="tel"
+                      maxLength={20}
+                      autoComplete="tel"
+                      value={customerPhone}
+                      onChange={(e) =>
+                        setCustomerPhone(e.target.value)
+                      }
+                      placeholder="Enter your mobile number"
+                      className="w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="text-sm text-red-800 bg-red-50 border border-red-200 p-4 rounded-xl">
+                      {error}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      loading ||
+                      cart.length === 0 ||
+                      hasMultipleStalls
+                    }
+                    className="w-full bg-blue-700 hover:bg-blue-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition"
+                  >
+                    {loading
+                      ? "Creating your order..."
+                      : hasMultipleStalls
+                        ? "Choose one stall to continue"
+                        : "Continue to payment"}
+                  </button>
+
+                  <p className="text-xs text-gray-500 text-center leading-relaxed">
+                    Payment remains pending until the event
+                    administrator verifies your UPI transaction.
+                    Your coupon is issued after verification.
+                  </p>
+                </form>
+              </section>
+            </div>
+          </>
         )}
       </div>
     </main>
