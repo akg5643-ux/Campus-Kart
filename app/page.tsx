@@ -559,7 +559,26 @@ export default function Home() {
 
             <br />
 
-            Developed by Akash Gupta & Rohit Talmale
+            <p>
+              Developed by{" "}
+              <a
+                href="https://www.linkedin.com/in/akashgupta5643"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold hover:text-blue-500 transition-colors"
+              >
+                Akash Gupta
+              </a>
+              {" "}and{" "}
+              <a
+                href="https://www.linkedin.com/in/rohit-talmale"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold hover:text-blue-500 transition-colors"
+              >
+                Rohit Talmale
+              </a>
+            </p>
 
           </p>
 
