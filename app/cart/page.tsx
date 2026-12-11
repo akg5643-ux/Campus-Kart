@@ -64,11 +64,11 @@ export default function CartPage() {
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = cart.reduce(
     (sum, item) => sum + Number(item.product.price) * item.quantity,
-    0
+    0,
   );
 
   const stallIds = Array.from(
-    new Set(cart.map((item) => item.product.stall_id))
+    new Set(cart.map((item) => item.product.stall_id)),
   );
   const hasMultipleStalls = stallIds.length > 1;
 
@@ -78,15 +78,15 @@ export default function CartPage() {
         .map((item) =>
           item.product.id === productId
             ? { ...item, quantity: Math.min(99, item.quantity + change) }
-            : item
+            : item,
         )
-        .filter((item) => item.quantity > 0)
+        .filter((item) => item.quantity > 0),
     );
   }
 
   function removeItem(productId: string) {
     setCart((current) =>
-      current.filter((item) => item.product.id !== productId)
+      current.filter((item) => item.product.id !== productId),
     );
   }
 
@@ -134,7 +134,8 @@ export default function CartPage() {
             <div className="text-6xl">🛒</div>
             <h2 className="mt-5 text-2xl font-black">Your cart is empty</h2>
             <p className="mt-2 text-gray-500">
-              Looks like you haven’t picked anything yet. Explore the campus stalls!
+              Looks like you haven’t picked anything yet. Explore the campus
+              stalls!
             </p>
             <button
               onClick={() => router.push("/stalls")}
@@ -150,7 +151,8 @@ export default function CartPage() {
                 <div>
                   <h2 className="text-xl font-black">Your items</h2>
                   <p className="mt-1 text-sm text-gray-500">
-                    {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
+                    {totalItems} {totalItems === 1 ? "item" : "items"} in your
+                    cart
                   </p>
                 </div>
                 <button
@@ -176,10 +178,14 @@ export default function CartPage() {
                         <img
                           src={image}
                           alt={product.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-4xl">🍽️</div>
+                        <div className="flex h-full items-center justify-center text-4xl">
+                          🍽️
+                        </div>
                       )}
                     </div>
 
@@ -241,7 +247,8 @@ export default function CartPage() {
                     Your cart has products from different stalls.
                   </p>
                   <p className="mt-1 text-sm leading-5 text-amber-800">
-                    CampusKart allows one stall per order. Remove products from other stalls to continue.
+                    CampusKart allows one stall per order. Remove products from
+                    other stalls to continue.
                   </p>
                 </div>
               )}
@@ -253,7 +260,9 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>Subtotal</span>
-                  <span className="font-bold text-gray-900">₹{totalAmount.toFixed(2)}</span>
+                  <span className="font-bold text-gray-900">
+                    ₹{totalAmount.toFixed(2)}
+                  </span>
                 </div>
                 <div className="border-t border-dashed border-gray-200 pt-4">
                   <div className="flex items-center justify-between">

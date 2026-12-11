@@ -518,6 +518,7 @@ export default function VendorProductsPage() {
                             <img
                               src={url}
                               alt="Product image"
+                              decoding="async"
                               className="h-24 w-24 rounded-xl object-cover"
                             />
 
@@ -626,6 +627,8 @@ export default function VendorProductsPage() {
                               product.image_url || product.image_urls?.[0] || ""
                             }
                             alt={product.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         ) : (

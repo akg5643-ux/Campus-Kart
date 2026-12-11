@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -43,7 +42,11 @@ export default function StallsPage() {
   const [cartLoaded, setCartLoaded] = useState(false);
   const [error, setError] = useState("");
   const [selectedStall, setSelectedStall] = useState("");
-  useEffect(() => { setSelectedStall(new URLSearchParams(window.location.search).get("stall") || ""); }, []);
+  useEffect(() => {
+    setSelectedStall(
+      new URLSearchParams(window.location.search).get("stall") || "",
+    );
+  }, []);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [toast, setToast] = useState("");
@@ -58,7 +61,9 @@ export default function StallsPage() {
       }
     } catch {
       localStorage.removeItem("campuskart-cart");
-      setError("Your saved cart could not be loaded. Please add your products again.");
+      setError(
+        "Your saved cart could not be loaded. Please add your products again.",
+      );
     } finally {
       setCartLoaded(true);
     }
@@ -77,7 +82,9 @@ export default function StallsPage() {
 
         const { data: stallData, error: stallError } = await supabase
           .from("vendor_registrations")
-          .select("id, stall_name, category, description, location, division, group_number, group_name")
+          .select(
+            "id, stall_name, category, description, location, division, group_number, group_name",
+          )
           .eq("status", "approved")
           .order("created_at", { ascending: false });
 
@@ -89,15 +96,24 @@ export default function StallsPage() {
         if (approvedStalls.length) {
           const { data: productData, error: productError } = await supabase
             .from("products")
-            .select("id, stall_id, name, description, price, image_url, image_urls, is_available")
-            .in("stall_id", approvedStalls.map((stall) => stall.id))
+            .select(
+              "id, stall_id, name, description, price, image_url, image_urls, is_available",
+            )
+            .in(
+              "stall_id",
+              approvedStalls.map((stall) => stall.id),
+            )
             .order("created_at", { ascending: false });
 
           if (productError) throw productError;
           setProducts(productData || []);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to load the marketplace. Please refresh.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load the marketplace. Please refresh.",
+        );
       } finally {
         setLoading(false);
       }
@@ -107,8 +123,13 @@ export default function StallsPage() {
   }, []);
 
   const categories = useMemo(
-    () => ["All", ...Array.from(new Set(stalls.map((stall) => stall.category).filter(Boolean)))],
-    [stalls]
+    () => [
+      "All",
+      ...Array.from(
+        new Set(stalls.map((stall) => stall.category).filter(Boolean)),
+      ),
+    ],
+    [stalls],
   );
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -122,7 +143,9 @@ export default function StallsPage() {
           !search ||
           product.name.toLowerCase().includes(search.toLowerCase()) ||
           stall.stall_name.toLowerCase().includes(search.toLowerCase()) ||
-          (product.description || "").toLowerCase().includes(search.toLowerCase());
+          (product.description || "")
+            .toLowerCase()
+            .includes(search.toLowerCase());
 
         return matchesStall && matchesSearch;
       }),
@@ -130,9 +153,15 @@ export default function StallsPage() {
     .filter((stall) => {
       const categoryMatch =
         selectedCategory === "All" || stall.category === selectedCategory;
-      const hasSearchMatch = !search || stall.products.length > 0 ||
+      const hasSearchMatch =
+        !search ||
+        stall.products.length > 0 ||
         stall.stall_name.toLowerCase().includes(search.toLowerCase());
-      return categoryMatch && hasSearchMatch && (!selectedStall || stall.id === selectedStall);
+      return (
+        categoryMatch &&
+        hasSearchMatch &&
+        (!selectedStall || stall.id === selectedStall)
+      );
     });
 
   function showMessage(message: string, productName = "") {
@@ -148,11 +177,13 @@ export default function StallsPage() {
     if (!product.is_available) return;
 
     const differentStall = cart.some(
-      (item) => item.product.stall_id !== product.stall_id
+      (item) => item.product.stall_id !== product.stall_id,
     );
 
     if (differentStall) {
-      showMessage("Your cart already has items from another stall. Complete that order first.");
+      showMessage(
+        "Your cart already has items from another stall. Complete that order first.",
+      );
       return;
     }
 
@@ -166,7 +197,7 @@ export default function StallsPage() {
         return current.map((item) =>
           item.product.id === product.id
             ? { ...item, quantity: item.quantity + 1 }
-            : item
+            : item,
         );
       }
 
@@ -181,7 +212,9 @@ export default function StallsPage() {
       <main className="min-h-screen bg-[#fffaf2] flex items-center justify-center">
         <div className="text-center">
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" />
-          <p className="font-semibold text-gray-700">Setting up the campus marketplace...</p>
+          <p className="font-semibold text-gray-700">
+            Setting up the campus marketplace...
+          </p>
         </div>
       </main>
     );
@@ -196,8 +229,12 @@ export default function StallsPage() {
               🛍️
             </span>
             <span>
-              <span className="block text-lg font-black tracking-tight">CampusKart</span>
-              <span className="block text-xs font-semibold text-gray-500">CAMPUS MARKETPLACE</span>
+              <span className="block text-lg font-black tracking-tight">
+                CampusKart
+              </span>
+              <span className="block text-xs font-semibold text-gray-500">
+                CAMPUS MARKETPLACE
+              </span>
             </span>
           </a>
 
@@ -207,7 +244,9 @@ export default function StallsPage() {
           >
             <span>🛒</span>
             <span className="hidden sm:inline">My Cart</span>
-            <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs">{cartCount}</span>
+            <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs">
+              {cartCount}
+            </span>
           </button>
         </div>
       </header>
@@ -226,7 +265,8 @@ export default function StallsPage() {
               <span className="block text-orange-400">Celebrate campus.</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-gray-300 sm:text-lg">
-              Explore student-run stalls, discover something delicious, and support the creators on your campus.
+              Explore student-run stalls, discover something delicious, and
+              support the creators on your campus.
             </p>
             <a
               href="#explore"
@@ -241,14 +281,18 @@ export default function StallsPage() {
               <span className="text-4xl sm:text-5xl">🍔</span>
               <div>
                 <p className="text-2xl font-black sm:text-3xl">Good food</p>
-                <p className="mt-1 text-sm text-orange-100">Made by campus creators</p>
+                <p className="mt-1 text-sm text-orange-100">
+                  Made by campus creators
+                </p>
               </div>
             </div>
             <div className="mt-8 flex min-h-44 flex-col justify-between rounded-3xl bg-[#f4c95d] p-5 text-[#332718] sm:min-h-52 sm:p-7">
               <span className="text-4xl sm:text-5xl">🎨</span>
               <div>
                 <p className="text-2xl font-black sm:text-3xl">Unique finds</p>
-                <p className="mt-1 text-sm text-[#624b25]">Discover student talent</p>
+                <p className="mt-1 text-sm text-[#624b25]">
+                  Discover student talent
+                </p>
               </div>
             </div>
             <div className="flex min-h-36 flex-col justify-between rounded-3xl bg-[#e9dfd0] p-5 text-[#332718] sm:min-h-44 sm:p-7">
@@ -263,15 +307,26 @@ export default function StallsPage() {
         </div>
       </section>
 
-      <section id="explore" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+      <section
+        id="explore"
+        className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16"
+      >
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-black uppercase tracking-[0.2em] text-orange-600">The marketplace</p>
-            <h2 className="mt-2 text-3xl font-black sm:text-4xl">Find your next favourite</h2>
-            <p className="mt-2 text-gray-600">Browse stalls and discover what’s happening around campus.</p>
+            <p className="text-sm font-black uppercase tracking-[0.2em] text-orange-600">
+              The marketplace
+            </p>
+            <h2 className="mt-2 text-3xl font-black sm:text-4xl">
+              Find your next favourite
+            </h2>
+            <p className="mt-2 text-gray-600">
+              Browse stalls and discover what’s happening around campus.
+            </p>
           </div>
           <div className="w-full sm:max-w-sm">
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-gray-500">Search marketplace</label>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-gray-500">
+              Search marketplace
+            </label>
             <div className="flex items-center gap-3 rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm focus-within:border-orange-400">
               <span>🔎</span>
               <input
@@ -306,12 +361,21 @@ export default function StallsPage() {
           </div>
         )}
 
-        {selectedStall && <button onClick={() => setSelectedStall("")} className="mt-4 font-bold text-orange-700">← Show all stalls</button>}
+        {selectedStall && (
+          <button
+            onClick={() => setSelectedStall("")}
+            className="mt-4 font-bold text-orange-700"
+          >
+            ← Show all stalls
+          </button>
+        )}
         {filteredStalls.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-orange-100 bg-white px-6 py-16 text-center shadow-sm">
             <div className="text-5xl">🏪</div>
             <h3 className="mt-5 text-2xl font-black">
-              {stalls.length === 0 ? "The stalls are getting ready!" : "No matching stalls found"}
+              {stalls.length === 0
+                ? "The stalls are getting ready!"
+                : "No matching stalls found"}
             </h3>
             <p className="mx-auto mt-2 max-w-md text-gray-500">
               {stalls.length === 0
@@ -320,7 +384,10 @@ export default function StallsPage() {
             </p>
             {stalls.length > 0 && (
               <button
-                onClick={() => { setSearch(""); setSelectedCategory("All"); }}
+                onClick={() => {
+                  setSearch("");
+                  setSelectedCategory("All");
+                }}
                 className="mt-5 rounded-full bg-orange-500 px-6 py-3 font-bold text-white"
               >
                 Clear filters
@@ -330,19 +397,32 @@ export default function StallsPage() {
         ) : (
           <div className="mt-9 space-y-12">
             {filteredStalls.map((stall, index) => (
-              <section key={stall.id} className="overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm">
+              <section
+                key={stall.id}
+                className="overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm"
+              >
                 <div className="flex flex-col gap-4 bg-[#f4eadb] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                   <div>
                     <span className="inline-flex rounded-full bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wider text-orange-700">
                       {stall.category || "Campus stall"}
                     </span>
-                    <h3 className="mt-3 text-2xl font-black sm:text-3xl">{stall.stall_name}</h3>
-                    <p className="mt-2 text-sm font-semibold text-gray-700">Division {stall.division || "Not assigned"} · Group {stall.group_number || "Not assigned"}{stall.group_name ? ` · ${stall.group_name}` : ""}</p>
+                    <h3 className="mt-3 text-2xl font-black sm:text-3xl">
+                      {stall.stall_name}
+                    </h3>
+                    <p className="mt-2 text-sm font-semibold text-gray-700">
+                      Division {stall.division || "Not assigned"} · Group{" "}
+                      {stall.group_number || "Not assigned"}
+                      {stall.group_name ? ` · ${stall.group_name}` : ""}
+                    </p>
                     {stall.description && (
-                      <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">{stall.description}</p>
+                      <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
+                        {stall.description}
+                      </p>
                     )}
                     {stall.location && (
-                      <p className="mt-3 text-sm font-semibold text-gray-600">📍 {stall.location}</p>
+                      <p className="mt-3 text-sm font-semibold text-gray-600">
+                        📍 {stall.location}
+                      </p>
                     )}
                   </div>
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">
@@ -353,7 +433,9 @@ export default function StallsPage() {
                 <div className="p-4 sm:p-7">
                   <div className="mb-5 flex items-center justify-between">
                     <h4 className="text-lg font-black">From this stall</h4>
-                    <span className="text-xs font-semibold text-gray-400">{stall.products.length} products</span>
+                    <span className="text-xs font-semibold text-gray-400">
+                      {stall.products.length} products
+                    </span>
                   </div>
 
                   {stall.products.length === 0 ? (
@@ -363,20 +445,24 @@ export default function StallsPage() {
                   ) : (
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {stall.products.map((product) => {
-                        const images =
-                          product.image_urls?.length
-                            ? product.image_urls
-                            : product.image_url
-                              ? [product.image_url]
-                              : [];
+                        const images = product.image_urls?.length
+                          ? product.image_urls
+                          : product.image_url
+                            ? [product.image_url]
+                            : [];
 
                         return (
-                          <article key={product.id} className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-xl">
+                          <article
+                            key={product.id}
+                            className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-xl"
+                          >
                             <div className="relative h-52 overflow-hidden bg-[#f4eee5]">
                               {images.length > 0 ? (
                                 <img
                                   src={images[0]}
                                   alt={product.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                                 />
                               ) : (
@@ -384,12 +470,16 @@ export default function StallsPage() {
                                   🍽️
                                 </div>
                               )}
-                              <span className={`absolute left-3 top-3 rounded-full px-3 py-1.5 text-xs font-black ${
-                                product.is_available
-                                  ? "bg-green-100 text-green-800"
-                                  : "bg-gray-900/80 text-white"
-                              }`}>
-                                {product.is_available ? "Available" : "Sold out"}
+                              <span
+                                className={`absolute left-3 top-3 rounded-full px-3 py-1.5 text-xs font-black ${
+                                  product.is_available
+                                    ? "bg-green-100 text-green-800"
+                                    : "bg-gray-900/80 text-white"
+                                }`}
+                              >
+                                {product.is_available
+                                  ? "Available"
+                                  : "Sold out"}
                               </span>
                               {images.length > 1 && (
                                 <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white">
@@ -399,20 +489,27 @@ export default function StallsPage() {
                             </div>
 
                             <div className="p-5">
-                              <h5 className="text-lg font-black">{product.name}</h5>
+                              <h5 className="text-lg font-black">
+                                {product.name}
+                              </h5>
                               <p className="mt-2 min-h-10 text-sm leading-5 text-gray-500">
-                                {product.description || "A campus favourite waiting to be discovered."}
+                                {product.description ||
+                                  "A campus favourite waiting to be discovered."}
                               </p>
                               <div className="mt-5 flex items-center justify-between gap-3">
                                 <span className="text-2xl font-black text-orange-600">
                                   ₹{Number(product.price).toFixed(2)}
                                 </span>
                                 <button
-                                  onClick={() => addToCart(product, stall.stall_name)}
+                                  onClick={() =>
+                                    addToCart(product, stall.stall_name)
+                                  }
                                   disabled={!product.is_available}
                                   className="rounded-xl bg-[#25201c] px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-300"
                                 >
-                                  {product.is_available ? "+ Add" : "Unavailable"}
+                                  {product.is_available
+                                    ? "+ Add"
+                                    : "Unavailable"}
                                 </button>
                               </div>
                             </div>
@@ -431,17 +528,25 @@ export default function StallsPage() {
       <footer className="bg-[#25201c] px-4 py-9 text-center text-sm text-gray-300">
         <p className="text-lg font-black text-white">CampusKart2026</p>
         <p className="mt-2">One campus. Many creators. One marketplace.</p>
-        <p className="mt-4 text-xs text-gray-500">© 2026 CampusKart. Made for campus communities.</p>
+        <p className="mt-4 text-xs text-gray-500">
+          © 2026 CampusKart. Made for campus communities.
+        </p>
       </footer>
 
       {toast && (
         <div className="fixed bottom-5 left-4 right-4 z-50 mx-auto max-w-md animate-in slide-in-from-bottom-4">
           <div className="rounded-2xl border border-orange-200 bg-white p-4 shadow-2xl">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-xl">✓</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-xl">
+                ✓
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="font-black text-gray-900">{toast}</p>
-                {toastProduct && <p className="mt-1 truncate text-sm text-gray-500">{toastProduct}</p>}
+                {toastProduct && (
+                  <p className="mt-1 truncate text-sm text-gray-500">
+                    {toastProduct}
+                  </p>
+                )}
                 <button
                   onClick={() => router.push("/cart")}
                   className="mt-3 text-sm font-black text-orange-600 hover:text-orange-700"
@@ -449,7 +554,13 @@ export default function StallsPage() {
                   View Cart →
                 </button>
               </div>
-              <button onClick={() => setToast("")} className="px-2 text-gray-400 hover:text-gray-900" aria-label="Close notification">✕</button>
+              <button
+                onClick={() => setToast("")}
+                className="px-2 text-gray-400 hover:text-gray-900"
+                aria-label="Close notification"
+              >
+                ✕
+              </button>
             </div>
           </div>
         </div>
