@@ -368,7 +368,7 @@ export default function StallsPage() {
                       This stall has not added any products yet.
                     </p>
                   ) : (
-                    <div className="urban-product-grid">
+                    <div className="ck-product-row">
                       {stall.products.map((product) => {
                         const images = product.image_urls?.length
                           ? product.image_urls

@@ -35,3 +35,47 @@ body {
 .urban-event{max-width:1232px;margin:35px auto;padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:24px;background:#25201c;color:#fff8ef;border-radius:16px;align-items:center;}.urban-event h2{font-size:38px;font-weight:900;line-height:1.05;letter-spacing:-.04em;margin-top:12px;}.urban-event .urban-kicker{color:#ffd166;}.urban-event p{line-height:1.7;color:#e6d9c9;}
 .urban-market{background:#fff8ef;color:#211d19;}.urban-market-intro{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:24px;background:linear-gradient(110deg,#ffe4c3,#fff1d9 70%,#ffd166);border-radius:16px;border:1px solid #efd6b7;}.urban-market-title{font-size:clamp(28px,4vw,48px);font-weight:900;letter-spacing:-.055em;line-height:1.05;margin-top:8px;}.urban-categories{display:flex;gap:10px;overflow:auto;padding:18px 0;}.urban-categories button{border-radius:10px;}.urban-stall{background:white;border:1px solid #e9ddcf;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px #42230d08;}.urban-stall-head{display:flex;justify-content:space-between;gap:12px;padding:14px 18px;background:#fffdf9;border-bottom:1px solid #eee3d6;}.urban-stall-head h3{font-size:20px;letter-spacing:-.035em;}.urban-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;}.urban-product{display:flex;flex-direction:column;overflow:hidden;border:1px solid #eadfd2;border-radius:12px;background:white;max-width:220px;transition:box-shadow .2s,transform .2s;}.urban-product:hover{box-shadow:0 6px 16px #42230d15;transform:translateY(-2px);}.urban-product-image{aspect-ratio:1.15;background:radial-gradient(circle at 30% 20%,#fff7e7,#eadbc6);}.urban-unavailable .urban-product-image{filter:grayscale(.75);}.urban-product h5{font-weight:800;}.urban-footer{background:#25201c;color:#fff8ef;padding:36px 24px 18px;margin-top:auto;}.urban-footer-inner{max-width:1232px;margin:auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px;}.urban-footer h2{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#ffd166;font-weight:800;margin-bottom:12px;}.urban-footer a{display:block;font-size:13px;margin-bottom:8px;}.urban-footer a:hover{color:#ffb63e;}.urban-footer a[aria-label="CampusKart home"]{display:inline-flex;color:#fff8ef;}.urban-footer-bottom{max-width:1232px;margin:24px auto 0;border-top:1px solid #51463d;padding-top:16px;font-size:12px;color:#c4b8aa;}.urban-footer-bottom a{display:inline;text-decoration:underline;}
 @media(max-width:700px){.urban-nav-inner{padding:10px 14px;gap:8px;}.urban-nav nav{gap:12px;font-size:12px;}.urban-buy{padding:9px 12px;}.urban-hero{grid-template-columns:1fr;padding:16px;margin:12px auto;}.urban-poster{min-height:300px;}.urban-event{grid-template-columns:1fr;margin:16px;padding:22px;}.urban-market-intro{display:block;padding:18px;}.urban-market-intro>div+div{margin-top:16px;}.urban-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.urban-footer-inner{grid-template-columns:1fr 1fr;}.urban-footer-inner>div:first-child{grid-column:1/-1;}}
+
+
+
+/* Horizontal product carousel */
+
+.ck-product-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ck-product-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ck-product-row > * {
+  flex: 0 0 210px;
+  min-width: 0;
+  max-width: 210px;
+  scroll-snap-align: start;
+}
+
+/* Mobile product cards */
+
+@media (max-width: 640px) {
+  .ck-product-row {
+    gap: 10px;
+    padding-bottom: 8px;
+  }
+
+  .ck-product-row > * {
+    flex: 0 0 148px;
+    max-width: 148px;
+  }
+}
