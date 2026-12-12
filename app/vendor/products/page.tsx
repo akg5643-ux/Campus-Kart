@@ -150,6 +150,34 @@ export default function VendorProductsPage() {
     setFiles(selected);
   }
 
+  async function productRequest(payload: Record<string, unknown>) {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session) {
+      throw new Error("Please log in again.");
+    }
+
+    const response = await fetch("/api/vendor/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Product operation failed.");
+    }
+
+    return result;
+  }
+
   async function uploadImages(): Promise<string[]> {
     const urls: string[] = [];
 
@@ -192,54 +220,29 @@ export default function VendorProductsPage() {
       // Upload new images to Cloudinary
       const newImages = await uploadImages();
 
-      // Preserve existing product images
+      // Preserve existing images
       const allImages = [...existingImages, ...newImages];
 
-      // Save product information in Supabase
-      const payload = {
-        stall_id: stall.id,
+      // Send product operation to secure backend
+      const result = await productRequest({
+        action: editingId ? "update" : "create",
+        productId: editingId,
         name: name.trim(),
         description: description.trim(),
         price: numericPrice,
-        image_url: allImages[0] || null,
         image_urls: allImages,
         is_available: available,
-      };
+      });
 
-      if (editingId) {
-        const { error, data } = await supabase
-          .from("products")
-          .update(payload)
-          .eq("id", editingId)
-          .eq("stall_id", stall.id)
-          .select("id")
-          .single();
-
-        if (error) throw error;
-
-        if (!data) {
-          throw new Error("Product not updated.");
-        }
-
-        setMessage("Product updated successfully.");
-      } else {
-        const { error } = await supabase.from("products").insert(payload);
-
-        if (error) throw error;
-
-        setMessage("Product added successfully.");
-      }
+      setMessage(result.message);
 
       resetForm();
+
       await fetchProducts(stall.id);
     } catch (err) {
       console.error("Product save error:", err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to save product. Please check the database permissions.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to save product.");
     } finally {
       setSaving(false);
     }
@@ -279,23 +282,23 @@ export default function VendorProductsPage() {
     setMessage("");
 
     try {
-      const { error } = await supabase
-        .from("products")
-        .update({
-          is_available: !product.is_available,
-        })
-        .eq("id", product.id)
-        .eq("stall_id", stall.id)
-        .select("id")
-        .single();
+      const result = await productRequest({
+        action: "availability",
+        productId: product.id,
+        is_available: !product.is_available,
+      });
 
-      if (error) throw error;
+      setMessage(result.message);
 
-      setMessage("Product availability updated.");
       await fetchProducts(stall.id);
     } catch (err) {
       console.error(err);
-      setError("Unable to update product availability.");
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update product availability.",
+      );
     } finally {
       setSaving(false);
     }
@@ -315,27 +318,23 @@ export default function VendorProductsPage() {
     setMessage("");
 
     try {
-      const { error } = await supabase
-        .from("products")
-        .delete()
-        .eq("id", product.id)
-        .eq("stall_id", stall.id)
-        .select("id")
-        .single();
-
-      if (error) throw error;
+      const result = await productRequest({
+        action: "delete",
+        productId: product.id,
+      });
 
       if (editingId === product.id) {
         resetForm();
       }
 
-      setMessage("Product deleted successfully.");
+      setMessage(result.message);
+
       await fetchProducts(stall.id);
     } catch (err) {
       console.error(err);
 
       setError(
-        "Unable to delete this product. If it is linked to existing orders, mark it unavailable instead.",
+        err instanceof Error ? err.message : "Unable to delete this product.",
       );
     } finally {
       setSaving(false);

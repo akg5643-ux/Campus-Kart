@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudinary } from "@/lib/cloudinary";
@@ -198,7 +199,30 @@ export async function POST(request: Request) {
       uploadStream.end(buffer);
     });
 
-    // 8. Return public CDN URL
+    // 8. Register verified image ownership
+    const { error: registrationError } = await adminClient
+      .from("product_image_uploads")
+      .insert({
+        public_id: result.public_id,
+        image_url: result.secure_url,
+        vendor_user_id: user.id,
+      });
+
+    if (registrationError) {
+      console.error(
+        "Image ownership registration failed:",
+        registrationError,
+      );
+
+      return NextResponse.json(
+        {
+          error: "Unable to register uploaded image. Please try again.",
+        },
+        { status: 500 },
+      );
+    }
+
+    // 9. Return verified public CDN URL
     return NextResponse.json({
       success: true,
       url: result.secure_url,
