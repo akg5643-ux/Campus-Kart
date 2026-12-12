@@ -1,5 +1,7 @@
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -337,9 +339,7 @@ export default function VendorDashboardPage() {
       <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">
-              CampusKart<span className="text-orange-600">2026</span>
-            </h1>
+            <Brand />
             <p className="text-xs text-gray-500">Vendor Dashboard</p>
           </div>
 

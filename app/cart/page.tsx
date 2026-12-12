@@ -1,5 +1,8 @@
 "use client";
 
+import SiteFooter from "@/components/site-footer";
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -106,13 +109,13 @@ export default function CartPage() {
     <main className="min-h-screen bg-[#fffaf2] text-[#25201c]">
       <header className="border-b border-orange-100 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+          <Brand />
           <button
             onClick={() => router.push("/stalls")}
             className="text-sm font-bold text-gray-600 hover:text-orange-600"
           >
             ← Continue shopping
           </button>
-          <span className="text-lg font-black">CampusKart 🛍️</span>
         </div>
       </header>
 
@@ -297,10 +300,7 @@ export default function CartPage() {
         )}
       </div>
 
-      <footer className="mt-10 bg-[#25201c] px-4 py-8 text-center text-sm text-gray-400">
-        <p className="font-black text-white">CampusKart2026</p>
-        <p className="mt-2">One campus. Many creators. One marketplace.</p>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

@@ -1,6 +1,8 @@
 
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -51,6 +53,7 @@ export default function CouponPage() {
   return (
     <main className="min-h-screen bg-[#F4F7FC] px-4 py-10 sm:py-14">
       <div className="mx-auto max-w-xl">
+        <div className="mb-6"><Brand /></div>
         <div className="mb-7 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-3xl text-green-700">
             ✓

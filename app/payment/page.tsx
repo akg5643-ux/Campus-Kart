@@ -1,6 +1,8 @@
 
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -218,6 +220,7 @@ export default function PaymentPage() {
   return (
     <main className="min-h-screen bg-[#F4F7FC] px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-xl">
+        <div className="mb-6"><Brand /></div>
         <button
           type="button"
           onClick={() => router.push("/stalls")}

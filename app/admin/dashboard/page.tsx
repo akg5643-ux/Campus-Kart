@@ -1,6 +1,8 @@
 
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -261,9 +263,7 @@ export default function AdminDashboard() {
       <div className="mx-auto max-w-7xl">
         <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="font-semibold text-orange-600">
-              CampusKart2026
-            </p>
+            <Brand />
 
             <h1 className="mt-2 text-3xl font-black">
               Admin Dashboard

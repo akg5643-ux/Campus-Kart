@@ -1,6 +1,8 @@
 
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState } from "react";
 
 type StallOrder = {
@@ -121,6 +123,7 @@ export default function TrackOrderPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="mx-auto max-w-2xl">
+        <div className="mb-6"><Brand /></div>
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-gray-900">
             Track Your Order

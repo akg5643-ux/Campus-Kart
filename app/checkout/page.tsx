@@ -1,6 +1,8 @@
 
 "use client";
 
+import Brand from "@/components/brand";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
@@ -257,6 +259,7 @@ export default function CheckoutPage() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 sm:py-12">
       <div className="max-w-5xl mx-auto">
+        <div className="mb-6"><Brand /></div>
 
         <button
           type="button"
