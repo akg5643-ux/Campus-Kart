@@ -12,15 +12,26 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
+
+:root { --urban-orange:#e84416; --urban-ink:#211d19; --urban-paper:#fff8ef; }
+.urban-nav {position:sticky;top:0;z-index:40;background:#fffdf8f5;backdrop-filter:blur(18px);border-bottom:1px solid #e9ddcf;}
+.urban-nav-inner {max-width:1280px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;flex-wrap:wrap;}
+.urban-nav nav {display:flex;align-items:center;gap:20px;font-size:13px;font-weight:750;flex-wrap:wrap;}
+.urban-buy,.urban-cart {display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--urban-orange);color:white;border-radius:10px;padding:12px 20px;font-weight:800;transition:transform .2s,background .2s;}
+.urban-buy:hover,.urban-cart:hover {background:#bd3210;transform:translateY(-2px);}
+.urban-cart {background:var(--urban-ink);padding:10px 14px;}.urban-cart span{background:white;color:#211d19;border-radius:6px;padding:2px 7px;}
+.urban-hero {max-width:1280px;margin:28px auto;display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:24px;align-items:center;}
+.urban-kicker {font-size:11px;letter-spacing:.19em;font-weight:850;color:#b83b16;}
+.urban-hero h1 {font-size:clamp(48px,6.4vw,96px);line-height:.96;letter-spacing:-.075em;font-weight:900;margin:24px 0;}.urban-hero h1 em{color:var(--urban-orange);font-style:normal;}
+.urban-hero-copy p {max-width:470px;font-size:17px;line-height:1.7;color:#63594f;}.urban-hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;}.urban-outline{padding:12px 20px;border:1px solid #c8b7a4;border-radius:10px;font-weight:750;}
+.urban-poster{min-height:430px;position:relative;overflow:hidden;background:#f4511e;color:#fff8e9;border-radius:18px;padding:30px;display:flex;flex-direction:column;justify-content:space-between;isolation:isolate;box-shadow:9px 9px 0 #25201c;}.urban-poster-orbit{position:absolute;width:430px;height:430px;border:65px solid #ffb63e;border-radius:50%;right:-150px;top:-90px;z-index:-1;opacity:.8;}.urban-poster-word{font-size:clamp(48px,6vw,85px);line-height:.88;font-weight:950;letter-spacing:-.08em;transform:rotate(-5deg);}.urban-poster-word i{color:#25201c;}.urban-poster-top,.urban-poster-bottom{font-size:12px;font-weight:850;letter-spacing:.15em;}.urban-poster-star{position:absolute;right:24px;bottom:46px;font-size:80px;color:#ffd166;}
+.urban-event{max-width:1232px;margin:35px auto;padding:30px;display:grid;grid-template-columns:1fr 1fr;gap:24px;background:#25201c;color:#fff8ef;border-radius:16px;align-items:center;}.urban-event h2{font-size:38px;font-weight:900;line-height:1.05;letter-spacing:-.04em;margin-top:12px;}.urban-event .urban-kicker{color:#ffd166;}.urban-event p{line-height:1.7;color:#e6d9c9;}
+.urban-market{background:#fff8ef;color:#211d19;}.urban-market-intro{display:flex;align-items:end;justify-content:space-between;gap:20px;padding:24px;background:linear-gradient(110deg,#ffe4c3,#fff1d9 70%,#ffd166);border-radius:16px;border:1px solid #efd6b7;}.urban-market-title{font-size:clamp(28px,4vw,48px);font-weight:900;letter-spacing:-.055em;line-height:1.05;margin-top:8px;}.urban-categories{display:flex;gap:10px;overflow:auto;padding:18px 0;}.urban-categories button{border-radius:10px;}.urban-stall{background:white;border:1px solid #e9ddcf;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px #42230d08;}.urban-stall-head{display:flex;justify-content:space-between;gap:12px;padding:14px 18px;background:#fffdf9;border-bottom:1px solid #eee3d6;}.urban-stall-head h3{font-size:20px;letter-spacing:-.035em;}.urban-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;}.urban-product{display:flex;flex-direction:column;overflow:hidden;border:1px solid #eadfd2;border-radius:12px;background:white;max-width:220px;transition:box-shadow .2s,transform .2s;}.urban-product:hover{box-shadow:0 6px 16px #42230d15;transform:translateY(-2px);}.urban-product-image{aspect-ratio:1.15;background:radial-gradient(circle at 30% 20%,#fff7e7,#eadbc6);}.urban-unavailable .urban-product-image{filter:grayscale(.75);}.urban-product h5{font-weight:800;}.urban-footer{background:#25201c;color:#fff8ef;padding:36px 24px 18px;margin-top:auto;}.urban-footer-inner{max-width:1232px;margin:auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px;}.urban-footer h2{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#ffd166;font-weight:800;margin-bottom:12px;}.urban-footer a{display:block;font-size:13px;margin-bottom:8px;}.urban-footer a:hover{color:#ffb63e;}.urban-footer a[aria-label="CampusKart home"]{display:inline-flex;color:#fff8ef;}.urban-footer-bottom{max-width:1232px;margin:24px auto 0;border-top:1px solid #51463d;padding-top:16px;font-size:12px;color:#c4b8aa;}.urban-footer-bottom a{display:inline;text-decoration:underline;}
+@media(max-width:700px){.urban-nav-inner{padding:10px 14px;gap:8px;}.urban-nav nav{gap:12px;font-size:12px;}.urban-buy{padding:9px 12px;}.urban-hero{grid-template-columns:1fr;padding:16px;margin:12px auto;}.urban-poster{min-height:300px;}.urban-event{grid-template-columns:1fr;margin:16px;padding:22px;}.urban-market-intro{display:block;padding:18px;}.urban-market-intro>div+div{margin-top:16px;}.urban-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.urban-footer-inner{grid-template-columns:1fr 1fr;}.urban-footer-inner>div:first-child{grid-column:1/-1;}}

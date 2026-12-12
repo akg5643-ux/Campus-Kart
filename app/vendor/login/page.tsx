@@ -1,5 +1,6 @@
 
 "use client";
+import Brand from "@/components/brand";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export default function VendorLoginPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
+      <div className="mb-5"><Brand /></div>
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-sm">
         <Link href="/" className="text-sm font-semibold text-orange-600">← Back to CampusKart</Link>
         <h1 className="text-2xl font-bold text-gray-900">

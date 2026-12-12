@@ -1,7 +1,6 @@
 "use client";
 
-import SiteFooter from "@/components/site-footer";
-import Brand from "@/components/brand";
+import SiteNav from "@/components/site-nav";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -62,7 +61,7 @@ export default function StallsPage() {
       const saved = localStorage.getItem("campuskart-cart");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setCart(parsed);
+        if (Array.isArray(parsed)) setCart(parsed.filter(item => item?.product?.id && item?.product?.stall_id && Number.isInteger(item.quantity) && item.quantity > 0));
       }
     } catch {
       localStorage.removeItem("campuskart-cart");
@@ -74,14 +73,14 @@ export default function StallsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (cartLoaded) {
-      localStorage.setItem("campuskart-cart", JSON.stringify(cart));
-    }
-  }, [cart, cartLoaded]);
+
 
   useEffect(() => {
+    let active = true;
+    let busy = false;
     async function loadMarketplace() {
+      if (!active || busy) return;
+      busy = true;
       try {
         const supabase = createClient();
 
@@ -96,7 +95,7 @@ export default function StallsPage() {
         if (stallError) throw stallError;
 
         const approvedStalls = stallData || [];
-        setStalls(approvedStalls);
+        if (!active) return;
 
         if (approvedStalls.length) {
           const { data: productData, error: productError } = await supabase
@@ -111,8 +110,10 @@ export default function StallsPage() {
             .order("created_at", { ascending: false });
 
           if (productError) throw productError;
+          if (!active) return;
           setProducts(productData || []);
-        }
+        } else if (active) setProducts([]);
+        if (active) { setStalls(approvedStalls); setError(""); }
       } catch (err) {
         setError(
           err instanceof Error
@@ -120,11 +121,16 @@ export default function StallsPage() {
             : "Unable to load the marketplace. Please refresh.",
         );
       } finally {
-        setLoading(false);
+        busy = false;
+        if (active) setLoading(false);
       }
     }
 
-    loadMarketplace();
+    void loadMarketplace();
+    const refresh = () => { if (!document.hidden) void loadMarketplace(); };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
 
   const categories = useMemo(
@@ -178,36 +184,33 @@ export default function StallsPage() {
     }, 4000);
   }
 
-  function addToCart(product: Product, stallName: string) {
+  async function addToCart(product: Product, stallName: string) {
     if (!product.is_available) return;
-
-    const differentStall = cart.some(
-      (item) => item.product.stall_id !== product.stall_id,
-    );
-
-    if (differentStall) {
-      showMessage(
-        "Your cart already has items from another stall. Complete that order first.",
-      );
-      return;
-    }
-
-    const productWithStall = { ...product, stallName };
-
-    setCart((current) => {
-      const existing = current.find((item) => item.product.id === product.id);
-
-      if (existing) {
-        if (existing.quantity >= 99) return current;
-        return current.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item,
-        );
+    try {
+      const { data, error } = await createClient().from("products").select("is_available").eq("id", product.id).maybeSingle();
+      if (error) throw error;
+      if (!data?.is_available) {
+        setProducts(current => current.map(p => p.id === product.id ? {...p, is_available:false} : p));
+        showMessage("This product is unavailable", product.name); return;
       }
+    } catch { showMessage("Could not check availability. Please try again."); return; }
 
-      return [...current, { product: productWithStall, quantity: 1 }];
-    });
+    // Read the latest persisted cart after the asynchronous availability check.
+    // This also prevents rapid clicks from overwriting each other.
+    try {
+      const saved = JSON.parse(localStorage.getItem("campuskart-cart") || "[]");
+      const current: CartItem[] = Array.isArray(saved) ? saved.filter(item => item?.product?.id && item?.product?.stall_id && Number.isInteger(item.quantity) && item.quantity > 0) : [];
+      if (current.some(item => item.product.stall_id !== product.stall_id)) {
+        showMessage("Your cart has items from another stall. Open your cart and remove them first.");
+        return;
+      }
+      const existing = current.find(item => item.product.id === product.id);
+      if (existing && existing.quantity >= 99) { showMessage("Maximum quantity reached."); return; }
+      const productWithStall = { ...product, stallName };
+      const next = existing ? current.map(item => item.product.id === product.id ? {product: productWithStall, quantity: item.quantity + 1} : item) : [...current, {product: productWithStall, quantity: 1}];
+      localStorage.setItem("campuskart-cart", JSON.stringify(next));
+      setCart(next);
+    } catch { showMessage("Unable to save your cart. Please try again."); return; }
 
     showMessage("Added to your cart", product.name);
   }
@@ -226,35 +229,19 @@ export default function StallsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#faf9f6] text-[#24201d]">
-      <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Brand />
-
-          <div className="flex items-center gap-3"><a href="/track" className="text-xs font-bold text-stone-600">Track order</a>
-          <button
-            onClick={() => router.push("/cart")}
-            className="relative flex items-center gap-2 rounded-full bg-[#24201d] px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-orange-600"
-          >
-            <span aria-hidden="true">🛒</span>
-            <span className="hidden sm:inline">My Cart</span>
-            <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs">
-              {cartCount}
-            </span>
-          </button></div>
-        </div>
-      </header>
+    <main className="urban-market min-h-screen">
+      <SiteNav cart={<button onClick={() => router.push("/cart")} className="urban-cart">Cart <span>{cartCount}</span></button>} />
 
       <section
         id="explore"
         className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8"
       >
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <div className="urban-market-intro">
           <div>
             <p className="text-sm font-black uppercase tracking-[0.2em] text-orange-600">
               The marketplace
             </p>
-            <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">
+            <h2 className="urban-market-title">
               Find your next favourite
             </h2>
             <p className="mt-2 text-gray-600">
@@ -277,7 +264,7 @@ export default function StallsPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-3">
+        <div className="urban-categories">
           {categories.map((category) => (
             <button
               key={category}
@@ -288,7 +275,7 @@ export default function StallsPage() {
                   : "border border-orange-100 bg-white text-gray-700 hover:border-orange-300 hover:text-orange-700"
               }`}
             >
-              {category === "All" ? "✨ All stalls" : category}
+              {category === "All" ? "All stalls" : `${categoryIcon(category)} ${category}`}
             </button>
           ))}
         </div>
@@ -337,9 +324,9 @@ export default function StallsPage() {
             {filteredStalls.map((stall) => (
               <section
                 key={stall.id}
-                className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
+                className="urban-stall"
               >
-                <div className="flex items-start justify-between gap-3 border-b border-stone-100 bg-[#fffaf3] p-3 sm:p-4">
+                <div className="urban-stall-head">
                   <div>
                     <span className="inline-flex rounded-full bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wider text-orange-700">
                       {stall.category || "Campus stall"}
@@ -381,7 +368,7 @@ export default function StallsPage() {
                       This stall has not added any products yet.
                     </p>
                   ) : (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    <div className="urban-product-grid">
                       {stall.products.map((product) => {
                         const images = product.image_urls?.length
                           ? product.image_urls
@@ -392,9 +379,9 @@ export default function StallsPage() {
                         return (
                           <article
                             key={product.id}
-                            className="group overflow-hidden flex flex-col rounded-xl border border-stone-100 bg-white transition hover:border-orange-200 hover:shadow-md"
+                            className={`urban-product group ${!product.is_available ? "urban-unavailable" : ""}`}
                           >
-                            <div className="relative aspect-square overflow-hidden bg-[#f4eee5]">
+                            <div className="urban-product-image relative overflow-hidden">
                               {images.length > 0 ? (
                                 <img
                                   src={images[0]}
@@ -417,7 +404,7 @@ export default function StallsPage() {
                               >
                                 {product.is_available
                                   ? "Available"
-                                  : "Sold out"}
+                                  : "Unavailable"}
                               </span>
                               {images.length > 1 && (
                                 <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold text-white">
@@ -463,7 +450,7 @@ export default function StallsPage() {
         )}
       </section>
 
-      <SiteFooter />
+      
       {cartCount > 0 && !toast && <div className="sticky bottom-0 z-30 border-t border-orange-100 bg-white/95 p-3 backdrop-blur"><button onClick={() => router.push("/cart")} className="mx-auto flex w-full max-w-xl items-center justify-between rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white"><span>{cartCount} {cartCount === 1 ? "item" : "items"} · ₹{cart.reduce((sum,item)=>sum+Number(item.product.price)*item.quantity,0).toFixed(2)}</span><span>View cart →</span></button></div>}
 
       {toast && (

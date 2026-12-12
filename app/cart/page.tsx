@@ -1,9 +1,9 @@
 "use client";
 
-import SiteFooter from "@/components/site-footer";
 import Brand from "@/components/brand";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 type Product = {
@@ -24,7 +24,22 @@ type CartItem = {
 export default function CartPage() {
   const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartRef = useRef<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [availabilityError, setAvailabilityError] = useState("");
+  async function proceed() {
+    setChecking(true); setAvailabilityError("");
+    try {
+      const {data,error} = await createClient().from("products").select("id,is_available").in("id",cart.map(i=>i.product.id));
+      if(error) throw error;
+      const missing=cart.filter(i=>!data?.some(p=>p.id===i.product.id && p.is_available)).map(i=>i.product.id);
+      setUnavailable(missing);
+      if(missing.length) {setAvailabilityError("Some products are unavailable. Remove them before checkout.");return;}
+      router.push("/checkout");
+    } catch {setAvailabilityError("Unable to verify availability. Please retry.");} finally {setChecking(false);}
+  }
 
   useEffect(() => {
     try {
@@ -48,7 +63,9 @@ export default function CartPage() {
             };
           });
 
-          setCart(normalized);
+          const valid = normalized.filter(item => item?.product?.id && item?.product?.stall_id && Number.isInteger(item.quantity) && item.quantity > 0);
+          cartRef.current = valid;
+          setCart(valid);
         }
       }
     } catch {
@@ -58,10 +75,24 @@ export default function CartPage() {
     }
   }, []);
 
+  function saveCart(next: CartItem[]) {
+    try {
+      localStorage.setItem("campuskart-cart", JSON.stringify(next));
+      cartRef.current = next;
+      setCart(next);
+    } catch { setAvailabilityError("Unable to save your cart. Please retry."); }
+  }
+
   useEffect(() => {
-    if (loaded) {
-      localStorage.setItem("campuskart-cart", JSON.stringify(cart));
-    }
+    if (!loaded || !cart.length) { setUnavailable([]); return; }
+    let active = true;
+    const check = async () => {
+      const {data,error} = await createClient().from("products").select("id,is_available").in("id",cart.map(i=>i.product.id));
+      if (active && !error) setUnavailable(cart.filter(i=>!data?.some(p=>p.id===i.product.id && p.is_available)).map(i=>i.product.id));
+    };
+    void check();
+    const timer = window.setInterval(check, 15000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [cart, loaded]);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -76,8 +107,8 @@ export default function CartPage() {
   const hasMultipleStalls = stallIds.length > 1;
 
   function changeQuantity(productId: string, change: number) {
-    setCart((current) =>
-      current
+    saveCart(
+      cartRef.current
         .map((item) =>
           item.product.id === productId
             ? { ...item, quantity: Math.min(99, item.quantity + change) }
@@ -88,13 +119,13 @@ export default function CartPage() {
   }
 
   function removeItem(productId: string) {
-    setCart((current) =>
-      current.filter((item) => item.product.id !== productId),
+    saveCart(
+      cartRef.current.filter((item) => item.product.id !== productId),
     );
   }
 
   function clearCart() {
-    setCart([]);
+    saveCart([]);
   }
 
   if (!loaded) {
@@ -194,6 +225,7 @@ export default function CartPage() {
 
                     <div className="min-w-0 flex-1">
                       <h3 className="text-lg font-black">{product.name}</h3>
+                      {unavailable.includes(product.id) && <p className="mt-1 text-sm font-bold text-red-700">Unavailable — remove this item</p>}
                       <p className="mt-1 text-sm text-gray-500">
                         {product.stallName || "Campus Stall"}
                       </p>
@@ -216,7 +248,7 @@ export default function CartPage() {
                         </span>
                         <button
                           onClick={() => changeQuantity(product.id, 1)}
-                          disabled={item.quantity >= 99}
+                          disabled={item.quantity >= 99 || unavailable.includes(product.id)}
                           className="h-9 w-9 rounded-lg font-bold hover:bg-orange-50 disabled:opacity-40"
                           aria-label={`Increase ${product.name} quantity`}
                         >
@@ -244,6 +276,7 @@ export default function CartPage() {
             <aside className="rounded-3xl border border-orange-100 bg-white p-6 shadow-sm lg:sticky lg:top-6">
               <h2 className="text-xl font-black">Order summary</h2>
 
+              {availabilityError && <p role="alert" className="mb-3 text-sm font-bold text-red-700">{availabilityError} {cart.filter(i=>unavailable.includes(i.product.id)).map(i=>i.product.name).join(", ")}</p>}
               {hasMultipleStalls && (
                 <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                   <p className="font-bold text-amber-900">
@@ -278,11 +311,11 @@ export default function CartPage() {
               </div>
 
               <button
-                onClick={() => router.push("/checkout")}
-                disabled={cart.length === 0 || hasMultipleStalls}
+                onClick={proceed}
+                disabled={checking || cart.length === 0 || hasMultipleStalls}
                 className="mt-7 w-full rounded-2xl bg-orange-500 py-4 font-black text-white shadow-lg shadow-orange-100 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
               >
-                Proceed to checkout →
+                {checking ? "Checking availability…" : "Proceed to checkout →"}
               </button>
 
               <p className="mt-4 text-center text-xs leading-5 text-gray-400">
@@ -300,7 +333,7 @@ export default function CartPage() {
         )}
       </div>
 
-      <SiteFooter />
+      
     </main>
   );
 }

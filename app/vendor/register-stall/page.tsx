@@ -1,5 +1,6 @@
 
 "use client";
+import Brand from "@/components/brand";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -87,6 +88,7 @@ export default function RegisterPage() {
 
   return (
     <main className="min-h-screen bg-[#faf9f6] px-5 py-12 text-gray-900">
+      <div className="mb-5"><Brand /></div>
       <div className="mx-auto max-w-3xl">
 
         {/* Back Button */}

@@ -1,6 +1,2 @@
-import Brand from "@/components/brand";
-import SiteFooter from "@/components/site-footer";
-import {siteInfo} from "@/lib/site-info";
-export const metadata = {title: "Delivery and pickup policy | CampusKart"};
-export default function Page() {return <main className="min-h-screen bg-[#faf9f6] text-stone-900"><header className="border-b border-stone-200 bg-white"><div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3"><Brand/><a href="/stalls" className="text-sm font-bold text-orange-700">Shop →</a></div></header><article className="mx-auto max-w-3xl px-4 py-10"><h1 className="text-3xl font-extrabold tracking-tight">Delivery and pickup policy</h1><div className="mt-5 space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm leading-7 sm:p-8"><p>CampusKart orders are intended for collection at the relevant campus stall. Show your order coupon to stall staff when collecting your order.</p>
-<p>No off-campus shipping is offered under the proposed event model. Collection times and event location must be confirmed by the organiser.</p><div className="border-t border-stone-200 pt-4"><p>Organiser: {siteInfo.organiser}</p><p>Email: {siteInfo.email}</p><p>Phone: {siteInfo.phone}</p><p>Venue: {siteInfo.address}</p><p>Event date: {siteInfo.eventDate}</p></div><p className="text-xs text-stone-500">Draft — organiser details and policy commitments require confirmation before live payment activation.</p></div></article><SiteFooter/></main>}
+import { redirect } from "next/navigation";
+export default function Delivery(){redirect("/terms");}

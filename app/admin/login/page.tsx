@@ -1,5 +1,6 @@
 
 "use client";
+import Brand from "@/components/brand";
 
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -70,7 +71,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-5 py-12 text-gray-900">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#faf9f6] px-5 py-12 text-gray-900">
+      <div className="mb-8"><Brand /></div>
 
       <div className="w-full max-w-md">
 
