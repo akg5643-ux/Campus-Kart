@@ -1,4 +1,3 @@
-
 "use client";
 import Brand from "@/components/brand";
 
@@ -15,10 +14,16 @@ export default function RegisterPage() {
     async function check() {
       try {
         const { data, error } = await createClient().auth.getUser();
-        if (error || !data.user?.email) { router.replace("/vendor/login"); return; }
+        if (error || !data.user?.email) {
+          router.replace("/vendor/login");
+          return;
+        }
         setEmail(data.user.email);
-      } catch { setErrorMessage("Unable to verify your session. Please log in again."); }
-      finally { setChecking(false); }
+      } catch {
+        setErrorMessage("Unable to verify your session. Please log in again.");
+      } finally {
+        setChecking(false);
+      }
     }
     void check();
   }, [router]);
@@ -29,8 +34,7 @@ export default function RegisterPage() {
   const inputClass =
     "w-full rounded-xl border border-gray-300 bg-white p-3 text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
 
-  const labelClass =
-    "mb-2 mt-5 block text-sm font-semibold text-gray-800";
+  const labelClass = "mb-2 mt-5 block text-sm font-semibold text-gray-800";
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -59,11 +63,23 @@ export default function RegisterPage() {
       const supabase = createClient();
 
       const { data, error: authError } = await supabase.auth.getUser();
-      if (authError || !data.user?.email || data.user.email.toLowerCase() !== registration.email) throw new Error("Please log in again.");
-      if (!registration.division || !registration.group_number || !registration.group_name) throw new Error("Enter all group details.");
-      const { error } = await supabase
-        .from("vendor_registrations")
-        .insert(registration);
+      if (
+        authError ||
+        !data.user?.email ||
+        data.user.email.toLowerCase() !== registration.email
+      )
+        throw new Error("Please log in again.");
+      if (
+        !registration.division ||
+        !registration.group_number ||
+        !registration.group_name
+      )
+        throw new Error("Enter all group details.");
+      const { error } = await supabase.from("vendor_registrations").insert({
+        ...registration,
+        vendor_user_id: data.user.id,
+        status: "pending",
+      });
 
       if (error) {
         throw error;
@@ -77,20 +93,29 @@ export default function RegisterPage() {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Something went wrong. Please try again."
+          : "Something went wrong. Please try again.",
       );
     } finally {
       setLoading(false);
     }
   }
 
-  if (checking || !email) return <main className="p-8 text-gray-900">{errorMessage || "Checking vendor session…"} <a href="/vendor/login" className="underline">Vendor login</a></main>;
+  if (checking || !email)
+    return (
+      <main className="p-8 text-gray-900">
+        {errorMessage || "Checking vendor session…"}{" "}
+        <a href="/vendor/login" className="underline">
+          Vendor login
+        </a>
+      </main>
+    );
 
   return (
     <main className="min-h-screen bg-[#faf9f6] px-5 py-12 text-gray-900">
-      <div className="mb-5"><Brand /></div>
+      <div className="mb-5">
+        <Brand />
+      </div>
       <div className="mx-auto max-w-3xl">
-
         {/* Back Button */}
         <a
           href="/vendor/dashboard"
@@ -101,7 +126,6 @@ export default function RegisterPage() {
 
         {/* Registration Card */}
         <div className="mt-8 rounded-3xl border border-gray-100 bg-white p-7 shadow-sm md:p-10">
-
           {/* Page Heading */}
           <div className="mb-8">
             <span className="inline-block rounded-full bg-orange-100 px-4 py-2 text-sm font-semibold text-orange-800">
@@ -113,35 +137,34 @@ export default function RegisterPage() {
             </h1>
 
             <p className="mt-3 leading-7 text-gray-600">
-              Join CampusKart2026 and showcase your products
-              to the entire college community.
+              Join CampusKart2026 and showcase your products to the entire
+              college community.
             </p>
           </div>
 
           {/* Success Message */}
           {submitted ? (
             <div className="rounded-2xl border border-green-200 bg-green-50 p-6">
-
               <h2 className="text-xl font-bold text-green-800">
                 Registration submitted successfully!
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-green-800">
-                Your stall registration has been saved in our
-                database. It is now awaiting approval by the
-                event administrator.
+                Your stall registration has been saved in our database. It is
+                now awaiting approval by the event administrator.
               </p>
 
-              <a href="/vendor/dashboard" className="mt-6 inline-block rounded-xl bg-green-700 px-5 py-3 font-semibold text-white">Return to Dashboard</a>
-
+              <a
+                href="/vendor/dashboard"
+                className="mt-6 inline-block rounded-xl bg-green-700 px-5 py-3 font-semibold text-white"
+              >
+                Return to Dashboard
+              </a>
             </div>
           ) : (
-
             <form onSubmit={handleSubmit} className="space-y-8">
-
               {/* SECTION 1: STALL DETAILS */}
               <section>
-
                 <h2 className="mb-5 text-xl font-bold text-gray-900">
                   1. Stall Details
                 </h2>
@@ -158,9 +181,7 @@ export default function RegisterPage() {
                   className={inputClass}
                 />
 
-                <label className={labelClass}>
-                  Stall Category *
-                </label>
+                <label className={labelClass}>Stall Category *</label>
 
                 <select
                   required
@@ -179,9 +200,7 @@ export default function RegisterPage() {
                   <option value="Others">Others</option>
                 </select>
 
-                <label className={labelClass}>
-                  Stall Description *
-                </label>
+                <label className={labelClass}>Stall Description *</label>
 
                 <textarea
                   required
@@ -201,14 +220,12 @@ export default function RegisterPage() {
                   placeholder="Example: Block A, Ground Floor"
                   className={inputClass}
                 />
-
               </section>
 
               <hr className="border-gray-200" />
 
               {/* SECTION 2: OWNER DETAILS */}
               <section>
-
                 <h2 className="mb-5 text-xl font-bold text-gray-900">
                   2. Owner Information
                 </h2>
@@ -225,15 +242,40 @@ export default function RegisterPage() {
                   className={inputClass}
                 />
 
-                <label className={labelClass} htmlFor="division">Division *</label>
-                <input id="division" required name="division" maxLength={30} placeholder="Example: B" className={inputClass} />
-                <label className={labelClass} htmlFor="groupNumber">Group Number *</label>
-                <input id="groupNumber" required name="groupNumber" maxLength={20} placeholder="Example: 07" className={inputClass} />
-                <label className={labelClass} htmlFor="groupName">Group Name *</label>
-                <input id="groupName" required name="groupName" maxLength={100} placeholder="Enter group name" className={inputClass} />
-                <label className={labelClass}>
-                  Email Address *
+                <label className={labelClass} htmlFor="division">
+                  Division *
                 </label>
+                <input
+                  id="division"
+                  required
+                  name="division"
+                  maxLength={30}
+                  placeholder="Example: B"
+                  className={inputClass}
+                />
+                <label className={labelClass} htmlFor="groupNumber">
+                  Group Number *
+                </label>
+                <input
+                  id="groupNumber"
+                  required
+                  name="groupNumber"
+                  maxLength={20}
+                  placeholder="Example: 07"
+                  className={inputClass}
+                />
+                <label className={labelClass} htmlFor="groupName">
+                  Group Name *
+                </label>
+                <input
+                  id="groupName"
+                  required
+                  name="groupName"
+                  maxLength={100}
+                  placeholder="Enter group name"
+                  className={inputClass}
+                />
+                <label className={labelClass}>Email Address *</label>
 
                 <input
                   required
@@ -244,9 +286,7 @@ export default function RegisterPage() {
                   className={inputClass}
                 />
 
-                <label className={labelClass}>
-                  Mobile Number *
-                </label>
+                <label className={labelClass}>Mobile Number *</label>
 
                 <input
                   required
@@ -258,9 +298,7 @@ export default function RegisterPage() {
                   className={inputClass}
                 />
 
-                <label className={labelClass}>
-                  College / Department *
-                </label>
+                <label className={labelClass}>College / Department *</label>
 
                 <input
                   required
@@ -269,25 +307,21 @@ export default function RegisterPage() {
                   placeholder="Enter your department"
                   className={inputClass}
                 />
-
               </section>
 
               <hr className="border-gray-200" />
 
               {/* REGISTRATION INFORMATION */}
               <div className="rounded-xl border border-orange-100 bg-orange-50 p-5">
-
                 <h3 className="font-bold text-orange-900">
                   Important Information
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-orange-800">
-                  All stall registrations are subject to
-                  approval by the event administrator.
-                  Approved vendors will be able to list
-                  their products on CampusKart2026.
+                  All stall registrations are subject to approval by the event
+                  administrator. Approved vendors will be able to list their
+                  products on CampusKart2026.
                 </p>
-
               </div>
 
               {/* ERROR MESSAGE */}
@@ -311,17 +345,14 @@ export default function RegisterPage() {
               <p className="text-center text-xs text-gray-500">
                 * Required fields
               </p>
-
             </form>
           )}
-
         </div>
 
         {/* FOOTER */}
         <p className="mt-6 text-center text-sm text-gray-500">
           CampusKart2026 · Student Event Marketplace
         </p>
-
       </div>
     </main>
   );

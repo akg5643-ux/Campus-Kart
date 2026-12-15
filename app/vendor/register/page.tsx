@@ -1,4 +1,3 @@
-
 "use client";
 import Brand from "@/components/brand";
 
@@ -36,6 +35,9 @@ export default function VendorRegisterPage() {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/vendor/login`,
+      },
     });
 
     setLoading(false);
@@ -47,11 +49,11 @@ export default function VendorRegisterPage() {
 
     if (data.session) {
       setMessage(
-        "Your account has been created. You can now log in to register or link your stall."
+        "Your account has been created. You can now log in to register or link your stall.",
       );
     } else {
       setMessage(
-        "Account created! Check your email for the confirmation link. After confirming, log in using your email and password."
+        "Account created! Check your email for the confirmation link. After confirming, log in using your email and password.",
       );
     }
 
@@ -59,16 +61,54 @@ export default function VendorRegisterPage() {
     setConfirmPassword("");
   }
 
+  async function handleResendConfirmation() {
+    setError("");
+    setMessage("");
+
+    if (!email.trim()) {
+      setError("Please enter your email address.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim().toLowerCase(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/vendor/login`,
+        },
+      });
+
+      if (error) {
+        setError(error.message);
+        return;
+      }
+
+      setMessage(
+        "If confirmation is pending, check your inbox and spam folder.",
+      );
+    } catch {
+      setError("Unable to resend confirmation. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
-      <div className="mb-5"><Brand /></div>
+      <div className="mb-5">
+        <Brand />
+      </div>
       <div className="mx-auto max-w-md rounded-2xl bg-white p-8 shadow-sm">
         <h1 className="text-2xl font-bold text-gray-900">
           Vendor Registration
         </h1>
 
         <p className="mt-2 text-sm text-gray-600">
-          Create your vendor account first, then register your stall from the dashboard. If you already registered a stall, use the same email.
+          Create your vendor account first, then register your stall from the
+          dashboard. If you already registered a stall, use the same email.
         </p>
 
         <form onSubmit={handleRegister} className="mt-8 space-y-5">
@@ -135,6 +175,14 @@ export default function VendorRegisterPage() {
             {loading ? "Creating account..." : "Create Vendor Account"}
           </button>
         </form>
+        <button
+          type="button"
+          onClick={handleResendConfirmation}
+          disabled={loading}
+          className="mt-4 w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+        >
+          Resend Confirmation Email
+        </button>
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Already have an account?{" "}
