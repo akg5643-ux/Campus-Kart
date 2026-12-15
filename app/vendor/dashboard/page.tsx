@@ -59,6 +59,34 @@ export default function VendorDashboardPage() {
   useEffect(() => {
     checkVendorAccount();
   }, []);
+  useEffect(() => {
+    if (!stall?.id) return;
+
+    const stallId = stall.id;
+    let running = false;
+
+    const interval = window.setInterval(async () => {
+      if (
+        running ||
+        document.visibilityState !== "visible" ||
+        updatingOrderId !== null
+      ) {
+        return;
+      }
+
+      running = true;
+
+      try {
+        await fetchVendorOrders(stallId, true);
+      } finally {
+        running = false;
+      }
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stall?.id, updatingOrderId]);
 
   async function checkVendorAccount() {
     setLoading(true);
@@ -99,9 +127,11 @@ export default function VendorDashboardPage() {
     setLoading(false);
   }
 
-  async function fetchVendorOrders(stallId: string) {
-    setLoadingOrders(true);
-    setOrderError("");
+  async function fetchVendorOrders(stallId: string, silent = false) {
+    if (!silent) {
+      setLoadingOrders(true);
+      setOrderError("");
+    }
 
     const { data, error: fetchError } = await supabase
       .from("stall_orders")
@@ -135,6 +165,9 @@ export default function VendorDashboardPage() {
       .order("created_at", { ascending: false });
 
     if (fetchError) {
+      if (silent) {
+        return;
+      }
       console.error("Vendor orders error:", fetchError);
       setOrderError(
         "Could not load your orders. Please refresh and try again.",
@@ -144,7 +177,9 @@ export default function VendorDashboardPage() {
       setOrders((data || []) as unknown as VendorOrder[]);
     }
 
-    setLoadingOrders(false);
+    if (!silent) {
+      setLoadingOrders(false);
+    }
   }
 
   async function refreshOrders() {
@@ -517,7 +552,8 @@ export default function VendorDashboardPage() {
                   No verified orders yet
                 </h4>
                 <p className="mt-2 text-sm text-gray-500">
-                  New orders will appear here after successful automatic payment verification.
+                  New orders will appear here after successful automatic payment
+                  verification.
                 </p>
               </div>
             ) : (

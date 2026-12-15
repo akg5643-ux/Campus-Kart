@@ -234,7 +234,6 @@ export default function CheckoutPage() {
         JSON.stringify(order)
       );
 
-      localStorage.removeItem("campuskart-cart");
 
       router.push("/payment");
     } catch (err) {

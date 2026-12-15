@@ -1,4 +1,3 @@
-
 "use client";
 
 import Brand from "@/components/brand";
@@ -31,8 +30,8 @@ type PaymentOrder = {
   customer_phone: string;
   customer_email: string | null;
   total_amount: number;
-  payment_reference: string | null;
-  payment_submitted_at: string | null;
+  cashfree_payment_id: string | null;
+  cashfree_order_id: string | null;
   payment_status: string;
   created_at: string;
 };
@@ -45,7 +44,6 @@ export default function AdminDashboard() {
   const [payments, setPayments] = useState<PaymentOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -85,10 +83,13 @@ export default function AdminDashboard() {
         supabase
           .from("orders")
           .select(
-            "id, order_number, customer_name, customer_phone, customer_email, total_amount, payment_reference, payment_submitted_at, payment_status, created_at"
+            "id, order_number, customer_name, customer_phone, customer_email, total_amount, cashfree_payment_id, cashfree_order_id, payment_status, created_at"
           )
-          .eq("payment_status", "verification_pending")
-          .order("payment_submitted_at", { ascending: true }),
+          .eq("payment_gateway", "cashfree")
+          .like("cashfree_order_id", "CK_%")
+          .not("cashfree_order_id", "like", "CK_TEST_%")
+          .order("created_at", { ascending: false })
+          .limit(1000),
       ]);
 
       if (vendorResult.error) {
@@ -154,79 +155,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function reviewPayment(
-    order: PaymentOrder,
-    decision: "verified" | "rejected"
-  ) {
-    let rejectionReason: string | null = null;
-
-    if (decision === "rejected") {
-      const reason = window.prompt(
-        "Enter the reason for rejecting this payment:"
-      );
-
-      if (reason === null) return;
-
-      rejectionReason = reason.trim();
-
-      if (!rejectionReason) {
-        setError("A rejection reason is required.");
-        return;
-      }
-    }
-
-    const confirmation =
-      decision === "verified"
-        ? `Have you checked the actual college account transaction for order #${order.order_number} and confirmed that ₹${Number(order.total_amount).toFixed(2)} was received?`
-        : `Are you sure you want to reject payment for order #${order.order_number}?`;
-
-    if (!window.confirm(confirmation)) {
-      return;
-    }
-
-    setReviewingId(order.id);
-    setError("");
-    setSuccess("");
-
-    try {
-      const { data, error: reviewError } = await supabase.rpc(
-        "admin_review_campuskart_payment",
-        {
-          p_order_id: order.id,
-          p_decision: decision,
-          p_rejection_reason: rejectionReason,
-        }
-      );
-
-      if (reviewError) {
-        throw reviewError;
-      }
-
-      if (!data || data.success !== true) {
-        throw new Error("Payment review could not be completed.");
-      }
-
-      setPayments((current) =>
-        current.filter((payment) => payment.id !== order.id)
-      );
-
-      setSuccess(
-        decision === "verified"
-          ? `Payment for order #${order.order_number} verified. The stall orders have been released to vendors.`
-          : `Payment for order #${order.order_number} rejected.`
-      );
-    } catch (err) {
-      console.error("Payment review error:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to review payment."
-      );
-    } finally {
-      setReviewingId(null);
-    }
-  }
-
   async function handleLogout() {
     await supabase.auth.signOut();
     router.replace("/admin/login");
@@ -245,10 +173,10 @@ export default function AdminDashboard() {
     (vendor) => vendor.status === "rejected"
   ).length;
 
-  const pendingPaymentTotal = payments.reduce(
-    (total, payment) => total + Number(payment.total_amount),
-    0
-  );
+  const verifiedPayments = payments.filter(p => p.payment_status === "verified");
+  const pendingPayments = payments.filter(p => ["pending", "verification_pending"].includes(p.payment_status));
+  const grossTotal = verifiedPayments.reduce((sum, p) => sum + Number(p.total_amount), 0);
+  const money = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
 
   if (loading) {
     return (
@@ -270,7 +198,7 @@ export default function AdminDashboard() {
             </h1>
 
             <p className="mt-2 text-gray-600">
-              Manage vendors and verify customer payments.
+              Manage vendors and monitor Cashfree payments.
             </p>
           </div>
 
@@ -295,153 +223,35 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* PAYMENT VERIFICATION */}
+        {/* CASHFREE PAYMENT MONITORING */}
         <section className="mb-10 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm md:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-2xl font-black">
-                Payment Verification
-              </h2>
-
-              <p className="mt-2 text-sm text-gray-500">
-                Check the actual college account transaction before verifying.
-              </p>
+              <h2 className="text-2xl font-black">Cashfree Payments</h2>
+              <p className="mt-2 text-sm text-gray-500">Production orders only. Payments are verified automatically. Showing up to 1,000 latest orders; totals below cover displayed records only.</p>
             </div>
-
-            <button
-              onClick={loadDashboard}
-              className="rounded-xl bg-blue-100 px-4 py-2 text-sm font-bold text-blue-800 hover:bg-blue-200"
-            >
-              Refresh Payments
-            </button>
+            <button onClick={loadDashboard} className="rounded-xl bg-orange-100 px-4 py-2 text-sm font-bold text-orange-800">Refresh Payments</button>
           </div>
-
-          <div className="mb-6 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl bg-yellow-50 p-5">
-              <p className="text-sm font-semibold text-yellow-800">
-                Payments Awaiting Verification
-              </p>
-              <p className="mt-2 text-3xl font-black text-yellow-900">
-                {payments.length}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-blue-50 p-5">
-              <p className="text-sm font-semibold text-blue-800">
-                Total Amount Awaiting Verification
-              </p>
-              <p className="mt-2 text-3xl font-black text-blue-900">
-                ₹{pendingPaymentTotal.toFixed(2)}
-              </p>
-            </div>
+          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl bg-green-50 p-5"><p>Successful payments</p><p className="mt-2 text-3xl font-black">{verifiedPayments.length}</p></div>
+            <div className="rounded-2xl bg-yellow-50 p-5"><p>Pending payments</p><p className="mt-2 text-3xl font-black">{pendingPayments.length}</p></div>
+            <div className="rounded-2xl bg-orange-50 p-5"><p>Gross confirmed value</p><p className="mt-2 text-3xl font-black">{money(grossTotal)}</p><p className="text-xs text-gray-500">Before fees, refunds and settlement adjustments</p></div>
           </div>
-
-          {payments.length === 0 ? (
-            <div className="rounded-xl bg-gray-50 p-8 text-center text-gray-500">
-              No payments are currently awaiting verification.
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {payments.map((payment) => (
-                <article
-                  key={payment.id}
-                  className="rounded-2xl border border-gray-200 p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-xl font-black">
-                        Order #{payment.order_number}
-                      </h3>
-
-                      <p className="mt-1 text-sm text-yellow-700">
-                        Verification Pending
-                      </p>
-                    </div>
-
-                    <p className="text-2xl font-black text-gray-900">
-                      ₹{Number(payment.total_amount).toFixed(2)}
-                    </p>
-                  </div>
-
-                  <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-                    <div>
-                      <p className="text-gray-500">Customer name</p>
-                      <p className="mt-1 font-semibold">
-                        {payment.customer_name}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-gray-500">Phone number</p>
-                      <p className="mt-1 font-semibold">
-                        {payment.customer_phone}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-gray-500">Email</p>
-                      <p className="mt-1 font-semibold">
-                        {payment.customer_email || "Not provided"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-gray-500">UPI transaction reference</p>
-                      <p className="mt-1 break-all font-bold text-blue-800">
-                        {payment.payment_reference || "Not submitted"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-gray-500">Payment submitted</p>
-                      <p className="mt-1 font-semibold">
-                        {payment.payment_submitted_at
-                          ? new Date(
-                              payment.payment_submitted_at
-                            ).toLocaleString()
-                          : "Not available"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-gray-500">Order created</p>
-                      <p className="mt-1 font-semibold">
-                        {new Date(payment.created_at).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 rounded-xl bg-yellow-50 p-4 text-sm text-yellow-900">
-                    <strong>Admin reminder:</strong> Verify that the
-                    transaction reference, received amount, and actual
-                    college account transaction match before approving.
-                  </div>
-
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <button
-                      disabled={reviewingId === payment.id}
-                      onClick={() =>
-                        reviewPayment(payment, "verified")
-                      }
-                      className="rounded-xl bg-green-600 px-6 py-3 font-bold text-white hover:bg-green-700 disabled:opacity-50"
-                    >
-                      {reviewingId === payment.id
-                        ? "Processing..."
-                        : "Verify Payment"}
-                    </button>
-
-                    <button
-                      disabled={reviewingId === payment.id}
-                      onClick={() =>
-                        reviewPayment(payment, "rejected")
-                      }
-                      className="rounded-xl bg-red-600 px-6 py-3 font-bold text-white hover:bg-red-700 disabled:opacity-50"
-                    >
-                      Reject Payment
-                    </button>
-                  </div>
-                </article>
-              ))}
+          {payments.length === 0 ? <p className="rounded-xl bg-gray-50 p-8 text-center text-gray-500">No production Cashfree orders found.</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-gray-50"><tr>{["Order", "Customer", "Amount", "Status", "Cashfree payment ID", "Created"].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
+                <tbody>{payments.map(payment => (
+                  <tr key={payment.id} className="border-b border-gray-100">
+                    <td className="p-3 font-bold">#{payment.order_number}</td>
+                    <td className="p-3">{payment.customer_name}<div className="text-xs text-gray-500">{payment.customer_phone}<br />{payment.customer_email}</div></td>
+                    <td className="p-3 whitespace-nowrap">{money(Number(payment.total_amount))}</td>
+                    <td className="p-3"><span className={payment.payment_status === "verified" ? "font-bold text-green-700" : "font-semibold text-gray-600"}>{payment.payment_status === "verified" ? "Successful" : payment.payment_status.replace(/_/g, " ")}</span></td>
+                    <td className="p-3 break-all">{payment.cashfree_payment_id || "Pending"}</td>
+                    <td className="p-3">{new Date(payment.created_at).toLocaleString("en-IN")}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
             </div>
           )}
         </section>

@@ -1,65 +1,119 @@
-
 "use client";
 
 import Brand from "@/components/brand";
-
+import Script from "next/script";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type PendingOrder = {
   order_id: string;
   order_number: number;
-  tracking_token?: string;
+  tracking_token: string;
   total_amount: number;
-  razorpay_order_id: string;
-  razorpay_key_id: string;
-  customer_name: string;
-  customer_email: string;
-  customer_phone: string;
+  cashfree_order_id: string;
+  payment_session_id: string;
+  cashfree_mode: "sandbox" | "production";
 };
 
-type RazorpaySuccessResponse = {
-  razorpay_payment_id: string;
-  razorpay_order_id: string;
-  razorpay_signature: string;
-};
-
-type RazorpayOptions = {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  prefill: {
-    name: string;
-    email: string;
-    contact: string;
-  };
-  theme: {
-    color: string;
-  };
-  handler: (response: RazorpaySuccessResponse) => void;
-  modal: {
-    ondismiss: () => void;
-  };
+type CashfreeInstance = {
+  checkout: (options: {
+    paymentSessionId: string;
+    redirectTarget: "_self" | "_modal";
+  }) => Promise<{
+    error?: {
+      message?: string;
+    };
+  } | undefined>;
 };
 
 declare global {
   interface Window {
-    Razorpay?: new (options: RazorpayOptions) => {
-      open: () => void;
-    };
+    Cashfree?: (options: {
+      mode: "sandbox" | "production";
+    }) => CashfreeInstance;
   }
 }
 
 export default function PaymentPage() {
   const router = useRouter();
 
-  const [order, setOrder] = useState<PendingOrder | null>(null);
+  const [order, setOrder] =
+    useState<PendingOrder | null>(null);
+
+  const [initialising, setInitialising] = useState(true);
+  const [scriptReady, setScriptReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [scriptReady, setScriptReady] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function verifyPayment(
+    pendingOrder: PendingOrder
+  ) {
+    setLoading(true);
+    setError("");
+    setMessage("Checking payment status...");
+
+    try {
+      const response = await fetch(
+        "/api/payment/verify",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            order_id: pendingOrder.order_id,
+            cashfree_order_id:
+              pendingOrder.cashfree_order_id,
+            tracking_token:
+              pendingOrder.tracking_token,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.status === 202) {
+        setMessage(
+          "Payment is not confirmed yet. Check again if money has been deducted."
+        );
+        return;
+      }
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.error || "Payment verification failed."
+        );
+      }
+
+      sessionStorage.setItem(
+        "campuskart-paid-coupon",
+        JSON.stringify({
+          order_number: result.order_number,
+          coupon_code: result.coupon_code,
+          total_amount: result.total_amount,
+        })
+      );
+
+      sessionStorage.removeItem(
+        "campuskart-pending-order"
+      );
+
+      localStorage.removeItem("campuskart-cart");
+
+      router.replace("/coupon");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to verify payment."
+      );
+
+      setMessage("");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     try {
@@ -68,246 +122,231 @@ export default function PaymentPage() {
       );
 
       if (!savedOrder) {
-        router.replace("/stalls");
+        setError("No pending order found.");
         return;
       }
 
-      const parsed = JSON.parse(savedOrder);
+      const parsed: PendingOrder =
+        JSON.parse(savedOrder);
 
       if (
         !parsed.order_id ||
-        !parsed.order_number ||
-        parsed.total_amount === undefined ||
-        !parsed.razorpay_order_id ||
-        !parsed.razorpay_key_id
+        !parsed.tracking_token ||
+        !parsed.cashfree_order_id ||
+        !parsed.payment_session_id ||
+        !["sandbox", "production"].includes(
+          parsed.cashfree_mode
+        )
       ) {
-        router.replace("/stalls");
+        setError(
+          "Invalid payment session. Please return to checkout."
+        );
         return;
       }
 
-      setOrder(parsed as PendingOrder);
+      setOrder(parsed);
+
+      const params = new URLSearchParams(
+        window.location.search
+      );
+
+      if (
+        params.get("order_id") ===
+        parsed.cashfree_order_id
+      ) {
+        void verifyPayment(parsed);
+      }
     } catch {
-      router.replace("/stalls");
-    }
-  }, [router]);
-
-  useEffect(() => {
-    const existingScript = document.querySelector(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
-    );
-
-    if (existingScript) {
-      setScriptReady(true);
-      return;
+      setError("Unable to load payment details.");
+    } finally {
+      setInitialising(false);
     }
 
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-
-    script.onload = () => setScriptReady(true);
-    script.onerror = () => {
-      setError("Unable to load the payment gateway. Please refresh and try again.");
-    };
-
-    document.body.appendChild(script);
+    // Initialise once when the payment page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handlePayment() {
-    if (!order || loading) return;
-
-    setError("");
-
-    if (!scriptReady || !window.Razorpay) {
-      setError("Payment gateway is still loading. Please try again in a moment.");
+    if (!order || !window.Cashfree) {
+      setError("Payment gateway is not ready.");
       return;
     }
 
     setLoading(true);
-
-    const options: RazorpayOptions = {
-      key: order.razorpay_key_id,
-      amount: Math.round(Number(order.total_amount) * 100),
-      currency: "INR",
-      name: "CampusKart2026",
-      description: `Order #${order.order_number}`,
-      order_id: order.razorpay_order_id,
-      prefill: {
-        name: order.customer_name,
-        email: order.customer_email,
-        contact: order.customer_phone,
-      },
-      theme: {
-        color: "#1d4ed8",
-      },
-      handler: async (response) => {
-        try {
-          console.info("Razorpay Checkout returned a payment response.");
-
-          const verifyResponse = await fetch("/api/payment/verify", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              order_id: order.order_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            }),
-          });
-
-          const result = await verifyResponse.json();
-
-          if (!verifyResponse.ok || !result.success) {
-            throw new Error(
-              result.error ||
-                "Payment verification is still pending. Please contact the event team if money was deducted."
-            );
-          }
-
-          sessionStorage.setItem(
-            "campuskart-paid-coupon",
-            JSON.stringify({
-              order_number: result.order_number,
-              coupon_code: result.coupon_code,
-              total_amount: order.total_amount,
-            })
-          );
-
-          sessionStorage.removeItem("campuskart-pending-order");
-
-          console.info("Payment verified successfully. Opening coupon page.");
-
-          router.push("/coupon");
-        } catch (err) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Payment verification failed. Please contact the event team if money was deducted."
-          );
-          setLoading(false);
-        }
-      },
-      modal: {
-        ondismiss: () => {
-          setLoading(false);
-          console.info("Customer closed Razorpay Checkout.");
-        },
-      },
-    };
+    setError("");
+    setMessage("");
 
     try {
-      const checkout = new window.Razorpay(options);
-      checkout.open();
-    } catch (err) {
-      console.error("Unable to open Razorpay Checkout:", err);
-      setError("Unable to open the payment window. Please try again.");
+      const cashfree = window.Cashfree({
+        mode: order.cashfree_mode,
+      });
+
+      const result = await cashfree.checkout({
+        paymentSessionId: order.payment_session_id,
+        redirectTarget: "_self",
+      });
+
+      if (result?.error) {
+        setError(
+          result.error.message ||
+            "Unable to open payment checkout."
+        );
+      }
+    } catch {
+      setError("Unable to open Cashfree checkout.");
+    } finally {
       setLoading(false);
     }
   }
 
-  if (!order) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-        <p className="font-medium text-gray-700">
-          Loading payment details...
-        </p>
-      </main>
-    );
-  }
-
   return (
-    <main className="min-h-screen bg-[#F4F7FC] px-4 py-8 sm:py-12">
-      <div className="mx-auto max-w-xl">
-        <div className="mb-6"><Brand /></div>
-        <button
-          type="button"
-          onClick={() => router.push("/stalls")}
-          className="mb-6 text-sm font-bold text-blue-800"
-        >
-          ← Back to marketplace
-        </button>
+    <main className="min-h-screen bg-[#FFF5E8] px-4 py-8 text-[#191919]">
 
-        <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-          <div className="bg-gradient-to-br from-blue-900 to-blue-600 px-6 py-8 text-center text-white">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-3xl">
-              ₹
-            </div>
+      <Script
+        src="https://sdk.cashfree.com/js/v3/cashfree.js"
+        strategy="afterInteractive"
+        onReady={() => setScriptReady(true)}
+        onError={() =>
+          setError("Unable to load Cashfree SDK.")
+        }
+      />
 
-            <h1 className="mt-4 text-2xl font-extrabold">
-              Complete Your Payment
+      <div className="mx-auto max-w-lg">
+
+        <div className="mb-6">
+          <Brand />
+        </div>
+
+        {initialising ? (
+          <p className="py-12 text-center">
+            Loading payment details...
+          </p>
+        ) : !order ? (
+          <section className="rounded-3xl bg-white p-6 shadow-sm">
+
+            <h1 className="text-xl font-bold">
+              Payment unavailable
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-blue-100">
-              Secure payment powered by Razorpay
+            <p className="mt-3 text-sm text-red-600">
+              {error}
             </p>
-          </div>
-
-          <div className="space-y-6 p-5 sm:p-7">
-            <div className="rounded-2xl bg-blue-50 p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-900">
-                Your order number
-              </p>
-
-              <p className="mt-2 text-3xl font-black text-blue-950">
-                #{order.order_number}
-              </p>
-
-              <div className="mt-5 flex items-center justify-between border-t border-blue-200 pt-4">
-                <span className="font-semibold text-gray-800">
-                  Total payable
-                </span>
-
-                <span className="text-2xl font-extrabold text-gray-950">
-                  ₹{Number(order.total_amount).toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-gray-200 p-4">
-              <h2 className="font-bold text-gray-950">
-                Payment methods
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-gray-600">
-                Choose an available payment method in the secure Razorpay
-                window. Options may include UPI, cards, net banking and
-                wallets, depending on your account settings.
-              </p>
-            </div>
-
-            {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">
-                {error}
-              </div>
-            )}
 
             <button
-              type="button"
-              onClick={handlePayment}
-              disabled={loading || !scriptReady}
-              className="w-full rounded-xl bg-blue-700 px-4 py-4 text-base font-extrabold text-white shadow-md shadow-blue-100 transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => router.push("/stalls")}
+              className="mt-5 rounded-xl bg-[#FF5722] px-5 py-3 font-bold text-white"
             >
-              {loading
-                ? "Please wait..."
-                : !scriptReady
-                  ? "Loading secure payment..."
-                  : `Pay ₹${Number(order.total_amount).toFixed(2)}`}
+              Back to marketplace
             </button>
 
-            <p className="text-center text-xs leading-5 text-gray-500">
-              Your coupon will be generated only after the payment is
-              successfully verified and captured.
-            </p>
-          </div>
-        </section>
+          </section>
+        ) : (
+          <section className="overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm">
 
-        <footer className="pt-7 text-center">
-          <p className="text-sm font-bold text-gray-700">
-            CampusKart2026
-          </p>
+            <div className="bg-[#191919] p-7 text-center text-white">
+
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FF5722] text-3xl font-bold">
+                ₹
+              </div>
+
+              <h1 className="mt-4 text-2xl font-extrabold">
+                Complete Your Payment
+              </h1>
+
+              <p className="mt-2 text-sm text-gray-300">
+                Secure checkout powered by Cashfree
+              </p>
+
+              {order.cashfree_mode === "sandbox" && (
+                <p className="mt-3 rounded-lg bg-yellow-100 p-2 text-sm font-bold text-yellow-900">
+                  TEST MODE — No real money
+                </p>
+              )}
+
+            </div>
+
+            <div className="space-y-5 p-6">
+
+              <div className="rounded-2xl bg-[#FFF5E8] p-5">
+
+                <p className="text-sm text-gray-600">
+                  Order number
+                </p>
+
+                <p className="mt-1 text-2xl font-black">
+                  #{order.order_number}
+                </p>
+
+                <div className="mt-5 flex items-center justify-between border-t border-orange-200 pt-4">
+
+                  <span className="font-semibold">
+                    Total payable
+                  </span>
+
+                  <span className="text-2xl font-black">
+                    ₹{Number(order.total_amount).toFixed(2)}
+                  </span>
+
+                </div>
+              </div>
+
+              <p className="text-sm leading-6 text-gray-600">
+                Pay securely using the available UPI,
+                card or other payment options.
+                Your order will be confirmed after
+                successful payment verification.
+              </p>
+
+              {error && (
+                <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              {message && (
+                <div className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">
+                  {message}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handlePayment}
+                disabled={loading || !scriptReady}
+                className="w-full rounded-xl bg-[#FF5722] px-4 py-4 font-extrabold text-white transition hover:bg-orange-700 disabled:opacity-50"
+              >
+                {loading
+                  ? "Please wait..."
+                  : !scriptReady
+                    ? "Loading secure checkout..."
+                    : `Pay ₹${Number(
+                        order.total_amount
+                      ).toFixed(2)}`}
+              </button>
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => verifyPayment(order)}
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-bold disabled:opacity-50"
+              >
+                Already paid? Check payment status
+              </button>
+
+              <p className="text-center text-xs leading-5 text-gray-500">
+                Do not pay again if money has already
+                been deducted. Check your payment
+                status first.
+              </p>
+
+            </div>
+          </section>
+        )}
+
+        <footer className="mt-8 text-center text-sm text-gray-500">
+          CampusKart 2026
         </footer>
+
       </div>
     </main>
   );
